@@ -1,4 +1,16 @@
-
+// ============================================================================
+// build_hi.do -- the MASTER CLEANING FILE. It builds final/final_reg_data.dta,
+// one row per household and year, and every later script starts from that file.
+// In order:
+//   1. load the household panel and merge the panelist variables, the income
+//      instrument, spending, trips and the preparation score
+//   2. merge the nutrition outcomes
+//   3. rename, winsorize every outcome, income in $10,000
+//   4. samples: non-movers, employed at t-1 (clean), heads under 60, main_sample
+//   5. changes from t to t+1 of every outcome
+//   6. save
+// Everything below the save is older analysis, not cleaning.
+// ============================================================================
 
 do "/Users/anyamarchenko/Documents/GitHub/nutrition_code/paths.do"
 clear all
@@ -49,7 +61,7 @@ egen zip_by_year = group(zip_code panel_year)
 // N = 289k
 merge 1:1 household_code panel_year using "$idir/panelists/panelists_all_years.dta", ///
 	keepusing(hh_avg_yrsofschool hh_avg_workhours hh_avg_workhours_if_employed hh_employed ///
-	          male_head_occupation fips_county_code fips_state_code age_and_presence_of_children ///
+	          male_head_occupation female_head_occupation fips_county_code fips_state_code age_and_presence_of_children ///
 	          household_composition hispanic_origin race obesity n_dietary_conditions hypertension ///
 	          heart_disease diabetes_type1 diabetes_type2 cholesterol any_metabolic_disease ///
 	          male_head_status female_head_status male_head_employed female_head_employed ///
@@ -85,21 +97,38 @@ merge 1:1 household_code panel_year using "$idir/panel_dataset/panel_prep_time.d
 	
 drop _merge
 
+// (The clean sample flag is defined in the Samples section below: it needs the
+// lag of the occupation, so it comes after xtset.)
 
-// USDA-based Health Index + component outcomes (built by build_hi_usda_panel.py;
-// hi_usda standardized identically to hi; components: added sugar is USDA-only,
-// addsugar_cal_share_usda = share of matched calories carrying an added-sugar value)
+// ============================================================================
+// Nutrition outcomes
+//
+// MAIN OUTCOME: the Healthy Eating Index from USDA labels, hei_usda (0-100).
+// lhei_usda is the linearized HEI of Allcott et al. from the same labels;
+// hei_usda_90 leaves out the fatty-acid component and rescales.
+// CHECK: the same two indices from Syndigo labels, hei_syndigo and lhei_syndigo.
+// OLDER SIMPLE INDEX (Allcott et al.'s Health Index formula): hi from Syndigo
+// labels (already in the household panel) and hi_usda from USDA labels, with
+// the parts of the diet from USDA labels (sugar, sodium, added sugar, produce,
+// whole grains).
+// ============================================================================
+
+// HEI, USDA labels (build/hi/full_hei/build_hei_panel.py)
+merge 1:1 household_code panel_year using "$idir/panel_dataset/hei_usda_panel.dta", ///
+	keepusing(hei_usda hei_usda_90 lhei_usda) keep(master match)
+drop _merge
+
+// HEI, Syndigo labels (build_hei_panel.py syndigo)
+merge 1:1 household_code panel_year using "$idir/panel_dataset/hei_syndigo_panel.dta", ///
+	keepusing(hei_syndigo lhei_syndigo) keep(master match)
+drop _merge
+
+// Simple index and parts of the diet, USDA labels (build/hi/usda/build_hi_usda_panel.py)
 merge 1:1 household_code panel_year using "$idir/panel_dataset/hi_usda_panel.dta", ///
 	keepusing(hi_usda hi_usda_allcott rHI_usda total_cals_usda ///
 	sugar_per_1000cal_usda sodium_per_1000cal_usda addsugar_per_1000cal_usda ///
 	addsugar_cal_share_usda produce_usda whole_usda) keep(master match)
 drop _merge
-
-// Full HEI-2020 (USDA scoring, 0-100; built by build_hei_panel.py).
-// hei_usda_90 excludes the fatty-acid component (module-median imputed) and rescales.
-cap merge 1:1 household_code panel_year using "$idir/panel_dataset/hei_usda_panel.dta", ///
-	keepusing(hei_usda hei_usda_90) keep(master match)
-cap drop _merge
 
 rename *, lower
 
@@ -117,18 +146,23 @@ ren spend_ice_cream___bulk spend_icecream
 ren panel_year year 
 
 // ============================================================================
-// Winsorize hi
+// Winsorize every outcome at the 1st and 99th percentiles, over all
+// household-years. Indicators (the health conditions) are left as they are.
+// Later scripts must not winsorize these variables again.
 
-winsor2 hi, replace cuts(1 99)
+global outcomes_index hei_usda hei_usda_90 lhei_usda hei_syndigo lhei_syndigo ///
+	hi hi_allcott hi_usda hi_usda_allcott
+	
+	WHAT ARE ALL THESE VALUES? WHAT'S HEI-USDA-90? ISN'T LINEARIZED HEI AND ALCOTT HEI THE SAME THING? OR NO?  
+	
+global outcomes_diet  total_cals sugar_per_1000cal sodium_per_1000cal produce whole rhi_per_1000cal ///
+	total_cals_usda sugar_per_1000cal_usda sodium_per_1000cal_usda addsugar_per_1000cal_usda ///
+	addsugar_cal_share_usda produce_usda whole_usda rhi_usda
+global outcomes_shop  spend_total spend_produce spend_high_sugar spend_soda spend_cookies spend_icecream ///
+	spend_share_produce n_trips avg_spend_trip prep_time prep_time_raw
+global outcomes $outcomes_index $outcomes_diet $outcomes_shop
 
-cap confirm variable hi_usda
-if _rc == 0 winsor2 hi_usda, replace cuts(1 99)
-
-
-// ============================================================================
-// Winsorize number of grocery trips
-
-winsor2 n_trips, replace cuts(1 99)
+winsor2 $outcomes, replace cuts(1 99)
 
 
 // ============================================================================
@@ -162,29 +196,66 @@ xtset hhid year
 
 
 // ============================================================================
-// define forward diff
-cap drop f_hi
-gen f_hi = F.hi - hi
+// Samples. Defined here and nowhere else.
+//
+// movers_f == 0  households that never change county (defined above)
+// clean == 1     employed at t-1. The household's occupation is the male head's,
+//                unless there is no male head or he is in the armed forces (7),
+//                then the female head's. Employed = codes 1-6, 8, 9, 11.
+//                Missing when the household is not in the panel at t-1.
+// under60 == 1   the heads' average age is under 60 at t+1 (age at t plus one)
+// main_sample    all three: the default sample of the income IV tables
 
-cap drop f_hi_usda
-cap gen f_hi_usda = F.hi_usda - hi_usda
+gen occ_src = male_head_occupation
+replace occ_src = female_head_occupation if missing(occ_src) | inlist(occ_src, 0, 7)
+gen byte emp_cell = inlist(occ_src, 1, 2, 3, 4, 5, 6, 8, 9, 11) if !missing(occ_src) & !inlist(occ_src, 0, 7)
+gen byte clean = (L.emp_cell == 1) if !missing(L.emp_cell)
 
-cap drop f_inc
+gen byte under60 = (avg_age_hh_head + 1 < 60)
+
+gen byte main_sample = (movers_f == 0 & clean == 1 & under60 == 1)
+
+la var occ_src     "Occupation of the household (male head, else female head)"
+la var emp_cell    "Employed occupation (codes 1-6, 8, 9, 11)"
+la var clean       "Employed at t-1"
+la var under60     "Heads' average age under 60 at t+1"
+la var main_sample "Non-mover, employed at t-1, heads under 60"
+
+
+// ============================================================================
+// Changes from t to t+1 of every outcome. Defined here and nowhere else.
+//
+// f_<outcome>   = outcome at t+1 minus outcome at t, in the outcome's own units
+// z_<index>     = the index in standard deviations: minus its mean, over its SD,
+//                 both projection-weighted over non-mover household-years
+// fz_<index>    = z at t+1 minus z at t. fz_hei_usda is the outcome of the main
+//                 regression.
+// f_inc, f_iv   = the same change for income and for the instrument
+
+foreach v of global outcomes {
+	gen f_`v' = F.`v' - `v'
+}
+
+foreach v of global outcomes_index {
+	quietly summarize `v' [aw = projection_factor] if movers_f == 0
+	gen z_`v'  = (`v' - r(mean)) / r(sd)
+	gen fz_`v' = F.z_`v' - z_`v'
+}
+
 gen f_inc = F.real_income - real_income
-
-cap drop f_iv
-gen f_iv = F.iv_income_fips - iv_income_fips
-
-cap drop f_n_trips
-gen f_n_trips = F.n_trips - n_trips
+gen f_iv  = F.iv_income_fips - iv_income_fips
 
 // Labor supply variable construction (head hours, FT/PT/NE indicators, forward
 // diffs, head-specific shocks) moved to analyze/labor_supply/1_build_labor_supply_data.do
 
 // ============================================================================
-// Save final dataset
+// Save the data. The cleaning ends here.
 save "$gdir/final_reg_data.dta", replace
 
+
+// ############################################################################
+// Everything below is older analysis (deck tables and figures), not cleaning.
+// ############################################################################
 
 use "$gdir/final_reg_data.dta", replace
 
