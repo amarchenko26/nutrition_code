@@ -30,9 +30,6 @@
 clear all
 set more off
 
-// `do 4_build_movers_event_study.do retailer` runs the same outcomes on main-retailer switches (1_ --places retailer).
-// `do 4_build_movers_event_study.do county` runs the COUNTY-MOVERS version (1_ --places county,
-// place effects: outputs county_event_study_coefs.csv / _summary.csv).
 // `do 4_build_movers_event_study.do income` runs the INCOME-MOVERS version (1_ --places income,
 // within-year income quintiles as the places, Anya 2026-11-05): same programs, the income
 // events panel, outputs income_event_study_coefs.csv / income_event_study_summary.csv.
@@ -46,7 +43,7 @@ if "`places'" == "" local places occupation
 
 do "/Users/anyamarchenko/Documents/GitHub/nutrition_code/paths.do"
 global out      "$idir/movers"
-global prefix = cond("`places'" == "income", "income_", cond("`places'" == "income_matched", "income_matched_", cond("`places'" == "county", "county_", cond("`places'" == "retailer", "retailer_", ""))))
+global prefix = cond("`places'" == "income", "income_", cond("`places'" == "income_matched", "income_matched_", ""))
 global yearfe = cond("`places'" == "income_matched", "", "year")
 global coefs "$out/${prefix}event_study_coefs.csv"
 global summ  "$out/${prefix}event_study_summary.csv"
@@ -133,20 +130,6 @@ program define es_run
 		di "`spec'/`outcome' window `b' to `a': " %9.4f r(estimate) " (" %7.4f r(se) ")"
 	}
 end
-
-// ---------------------------------------------------------------- county movers (place effects, 2026-11-05)
-// `do 4_... county`: every county change (1_ --places county), theta_r = share of the
-// origin-destination COUNTY gap in the outcome that the mover's own outcome closes.
-// Timing differs from the occupation run: r = 0 is file year m_file (see 1_), the year the
-// household's trips move to the new location.
-if inlist("`places'", "county", "retailer") {
-	foreach o in hei_usda hi_usda upf_share produce_share sugar_1000 soda_spend_share {
-		es_run "all" "`o'" "1"
-	}
-	es_run "income_all" "real_income" "1"
-	di "4_build_movers_event_study.do (`places' movers) complete"
-	exit
-}
 
 // ---------------------------------------------------------------- income movers against matched non-movers
 if "`places'" == "income_matched" {

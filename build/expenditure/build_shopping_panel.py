@@ -18,7 +18,7 @@ Per household and year:
                 drug stores; convenience stores and gas station marts; all other
   main_store    the RMS store (store_code_uc) with the most food spending in the year (82% of food spending is at RMS stores);
                 main_share = its share of the year's food spending
-  main_retailer the retailer with the most food spending, any store (as analyze/what_moves/build_retailer_year.py)
+  main_retailer the retailer with the most food spending, any store
 Main-store measures built from other households' trips to the store (the household's own trips left out), over all years, so a
 store's value does not change over time; stores with 50+ such trips from 10+ households (the floor of figure_store_access.py):
   dist_km       distance from the household's ZIP centroid to the trip-weighted mean centroid of the other shoppers' ZIPs
