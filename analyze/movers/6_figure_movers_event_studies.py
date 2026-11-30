@@ -10,10 +10,8 @@ Outputs (figs/movers/):
   event_study_outcomes.png   theta_r for HEI, the simple USDA index and the simple Syndigo index, by sample (4 x 3)
   other_switches.png         the event study for births, deaths, education increases, retirement, job loss,
                              re-employment (8_build_life_event_studies.do), HEI points
-  event_study_first_stage.png   theta_r for household income on the occupation INCOME gap (the first stage):
-                                all moves / employed origin (the movers analogue of the IV's employed-at-t-1 sample)
-  event_study_reduced_form.png  theta_r for HEI per $10k of the occupation income gap (the reduced form), same two
-                                samples, each against the path the income IV implies (the IV estimate x income theta_r)
+  (event_study_first_stage.png and event_study_reduced_form.png were replaced on 2026-11-30 by event_study_one_move.png and
+   event_study_all_moves.png, which 4_build_movers_event_study.do draws itself)
   (event_study_income.png, the two-panel predecessor, deleted 2026-11-05)
   tabs/movers/movers_results.tex  post-move means for the three objects by sample, with / without controls
                                   (+ income-quintile movers rows when 4_ has been run with `income`)
@@ -134,54 +132,6 @@ SAMPLES = [('all', 'All moves (between employed occupations, and into or out of 
 
 def _spec(base, suffix):
     return base if suffix == '' else f'{base}_{suffix}'
-
-
-def fig_first_stage(coefs, summ):
-    """theta_r for household income on the occupation income gap: the share of the cross-sectional gap realized."""
-    fig, axes = plt.subplots(1, 2, figsize=(14, 5.8), sharey=True)
-    fig.subplots_adjust(wspace=0.08)
-    for ax, (suf, title) in zip(axes, SAMPLES):
-        spec = _spec('income', suf)
-        d = coefs[(coefs['spec'] == spec) & (coefs['outcome'] == 'real_income')].sort_values('r')
-        s = summ[(summ['spec'] == spec) & (summ['outcome'] == 'real_income')].iloc[0]
-        d = d[(d['r'] >= -6) & (d['r'] <= 6)]
-        ax.plot(d['r'], d['b'], color=BLUE, lw=2.5, marker='o', ms=6)
-        ax.fill_between(d['r'], d['b'] - 1.96 * d['se'], d['b'] + 1.96 * d['se'], color=BLUE, alpha=0.15, lw=0)
-        ax.axhline(0, color=GREY, lw=1, ls='--'); ax.axhline(1, color=GREY, lw=1, ls='--'); ax.axvline(-0.5, color=GREY, lw=1, ls=':')
-        ax.set_xticks(range(-6, 7))
-        ax.set_ylim(-0.4, 1.1)
-        ax.set_title(f'{title}\n{header(s, lines=True)}', fontsize=11)
-        ax.set_xlabel('Year relative to the move')
-    axes[0].set_ylabel('$\\theta_r$: share of the occupation income gap in household income')
-    save(fig, 'event_study_first_stage.png')
-
-
-def fig_reduced_form(coefs, summ):
-    """theta_r for HEI per $10k of the occupation income gap, against the path the income IV implies."""
-    beta_pts = IV_BETA_PTS
-    fig, axes = plt.subplots(1, 2, figsize=(14, 5.8), sharey=True)
-    fig.subplots_adjust(wspace=0.08)
-    for ax, (suf, title) in zip(axes, SAMPLES):
-        spec, ispec = _spec('hei_per_inc', suf), _spec('income', suf)
-        d = coefs[(coefs['spec'] == spec) & (coefs['outcome'] == 'hei_usda')].sort_values('r')
-        s = summ[(summ['spec'] == spec) & (summ['outcome'] == 'hei_usda')].iloc[0]
-        inc = coefs[(coefs['spec'] == ispec) & (coefs['outcome'] == 'real_income')].sort_values('r')
-        si = summ[(summ['spec'] == ispec) & (summ['outcome'] == 'real_income')].iloc[0]
-        d = d[(d['r'] >= -6) & (d['r'] <= 6)]
-        ax.plot(d['r'], d['b'], color=BLUE, lw=2.5, marker='o', ms=6, label='movers, estimated')
-        ax.fill_between(d['r'], d['b'] - 1.96 * d['se'], d['b'] + 1.96 * d['se'], color=BLUE, alpha=0.15, lw=0)
-        implied = inc.set_index('r')['b'] * beta_pts
-        implied = implied[(implied.index >= -6) & (implied.index <= 6)]
-        ax.plot(implied.index, implied.values, color=RED, lw=2.5, ls='--', marker='s', ms=5,
-                label=f'implied by the income IV: {beta_pts:.2f} HEI points per \\$10k times the income path')
-        ax.axhline(0, color=GREY, lw=1, ls='--'); ax.axvline(-0.5, color=GREY, lw=1, ls=':')
-        ax.set_xticks(range(-6, 7))
-        ax.set_title(f'{title}\n{int(s["n_events"]):,} moves · post {s["jump"]:.3f} (SE {s["jump_se"]:.3f}) · '
-                     f'IV-implied {beta_pts * si["jump"]:.3f} · pre-trend p = {s["p_pretrend"]:.2f}', fontsize=11)
-        ax.set_xlabel('Year relative to the move')
-    axes[0].set_ylabel('HEI points per \\$10k of the occupation income gap')
-    axes[0].legend(loc='upper left', frameon=False, fontsize=9.5)
-    save(fig, 'event_study_reduced_form.png')
 
 
 def fig_income_levels(lc, ls_):
@@ -426,8 +376,6 @@ def main():
     fig_event_study(coefs, summ)
     fig_outcomes(coefs, summ)
     fig_samples(coefs, summ)
-    fig_first_stage(coefs, summ)
-    fig_reduced_form(coefs, summ)
     isum = None
     if (BASE / 'income_event_study_summary.csv').exists():
         ic, isum = pd.read_csv(BASE / 'income_event_study_coefs.csv'), pd.read_csv(BASE / 'income_event_study_summary.csv')
