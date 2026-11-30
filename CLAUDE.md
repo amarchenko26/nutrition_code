@@ -104,8 +104,9 @@ not add new hardcoded paths.
 This rule comes before every other consideration, including shorter code and less repetition.
 
 * Write code that a person can read from top to bottom without looking anything up. If a simpler version exists, write the simpler version.
-* Stata: one regression per command, written out in full, with the `absorb()` list and the sample condition typed in the command. Repeating a line ten times is fine.
-* Never in a do-file: `program define`; loops over outcomes, samples or specifications; globals or locals that hold fixed effects, variable lists, sample conditions or file suffixes; macros that build other macros; `filefilter` or similar tricks.
+* Stata: one regression per command, written out in full, with the sample condition typed in the command. Repeating a line ten times is fine.
+* A global or local for the fixed effects is fine (Anya 2026-11-30), e.g. `absorb($FE)`.
+* Never in a do-file: `program define`; loops over outcomes, samples or specifications; globals or locals that hold variable lists, sample conditions or file suffixes; macros that build other macros; `filefilter` or similar tricks.
 * Use the format of Anya's own do-files: `preserve` / `keep if`, `eststo m1: reghdfe ...`, then `esttab`.
 * When editing her file, change only the lines she names. Do not reorder, rename, merge or restructure. A reorganization means moving files, not rewriting them.
 * Do not add variables, outcomes, flags, options or files she did not ask for.
