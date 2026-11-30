@@ -107,8 +107,7 @@ def fig_event_study(coefs, summ):
 
 
 def fig_outcomes(coefs, summ):
-    outcomes = [('hei_usda', 'HEI (full index, USDA labels)'), ('hi_usda', 'Simple index, USDA labels'),
-                ('hi', 'Simple index, Syndigo labels')]
+    outcomes = [('hei_usda', 'HEI (full index, USDA labels)')]
     samples = [('main', 'All moves between employed occupations'), ('noreversal', 'Not later reversed'),
                ('firstmove', 'First move of each household'), ('single', 'Single-change households')]
     fig, axes = plt.subplots(4, 3, figsize=(17, 18), sharex=True, sharey=True)

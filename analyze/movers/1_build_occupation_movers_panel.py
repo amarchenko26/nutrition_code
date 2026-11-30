@@ -2,7 +2,7 @@
 Build the occupation-movers panels for the Finkelstein-Gentzkow-Williams (2016)
 design with occupations as "places" and nutrition as the outcome.
 
-Input:  final/labor_supply_reg_data.dta (household x panel year)
+Input:  final/final_reg_data.dta (household x panel year; analyze/hi/build_final_reg_data.do)
 Output: interim/movers/occupation_movers_panel.parquet       household-year panel (descriptives)
         interim/movers/movers_events_panel.parquet / .dta    stacked event panel (estimation sample)
         interim/movers/occupation_means.csv                  mean outcome by occupation, y_j
@@ -72,7 +72,7 @@ import numpy as np
 import pandas as pd
 import pyreadstat
 
-IN = gdir / 'labor_supply_reg_data.dta'
+IN = gdir / 'final_reg_data.dta'
 OUT_DIR = idir / 'movers'
 
 # outcomes: nutrition indices, the sub-outcomes added 2026-11-05 at Anya's ask (sugar g and sodium mg per
@@ -80,7 +80,7 @@ OUT_DIR = idir / 'movers'
 # data; calories per adult equivalent per day (UPC-dictionary densities, winsorized at p1/p99),
 # ultra-processed share of calories % and produce share of calories % from
 # interim/health/nova_calorie_panel.parquet, complete rosters only), and real_income in $10k (2013$)
-OUTCOMES_DTA = ['hei_usda', 'hi_usda', 'hi', 'sugar_1000', 'sodium_1000', 'whole_share', 'soda_spend_share', 'produce_spend_share']
+OUTCOMES_DTA = ['hei_usda', 'z_hei_usda', 'sugar_1000', 'sodium_1000', 'whole_share', 'soda_spend_share', 'produce_spend_share']
 OUTCOMES_NOVA = ['cals_ae_day', 'upf_share', 'produce_share']
 OUTCOMES = OUTCOMES_DTA + OUTCOMES_NOVA + ['real_income']
 NOVA = idir / 'health' / 'nova_calorie_panel.parquet'
@@ -98,7 +98,7 @@ SIZE_BINS = [0, 1, 2, 4, np.inf]
 COLS = ['hhid', 'year', 'male_head_occupation', 'female_head_occupation',
         'hh_avg_yrsofschool', 'hh_size', 'avg_age_hh_head', 'kids', 'hh_comp',
         'fips_state_code', 'fips', 'zip_code', 'projection_factor', 'real_income',
-        'movers_f', 'n_heads', 'marital_status', 'hei_usda', 'hi_usda', 'hi', 'sugar_per_1000cal_usda',
+        'movers_f', 'n_heads', 'hei_usda', 'z_hei_usda', 'year_state', 'main_sample', 'sugar_per_1000cal_usda',
         'sodium_per_1000cal_usda', 'whole_usda', 'spend_soda', 'spend_total', 'spend_share_produce']
 
 
@@ -174,6 +174,10 @@ def main(places='occupation'):
     df, _ = pyreadstat.read_dta(str(IN), usecols=COLS)
     df['hhid'] = df['hhid'].astype('int64')
     df['year'] = df['year'].astype(int)
+    # marital status (for the death-of-a-head event) is not in final_reg_data.dta; read it from the panelist file
+    ms = pd.read_parquet(idir / 'panelists' / 'panelists_all_years.parquet', columns=['household_code', 'panel_year', 'marital_status'])
+    ms = ms.rename(columns={'household_code': 'hhid', 'panel_year': 'year'})
+    df = df.merge(ms, on=['hhid', 'year'], how='left')
     print(f'loaded {len(df):,} household-years')
     df['sugar_1000'] = df['sugar_per_1000cal_usda']
     df['sodium_1000'] = 1000 * df['sodium_per_1000cal_usda']
@@ -331,6 +335,7 @@ def main(places='occupation'):
 
     # ------------------------------------------------- stacked event panel
     cols = ['hhid', 'year', 'seg', 'occ', 'projection_factor', 'age5', 'kids', 'hh_comp', 'avg_age_hh_head',
+            'hh_size', 'year_state', 'main_sample',
             'educ_bin', 'size_bin', 'state', 'county', 'real_income'] + [v for v in OUTCOMES if v != 'real_income']
     evcols = ['event_id', 'hhid', 'seg', 'm_file', 'event_year', 'origin', 'dest', 'emp2emp', 'notemp', 'single',
               'first_event', 'reversed', 'rank_orig', 'rank_dest', 'up_income'] + [f'delta_{v}' for v in OUTCOMES]
@@ -350,7 +355,7 @@ def main(places='occupation'):
     # -------------------------------------------- household-year panel
     keep = ['hhid', 'year', 'occ', 'occ_raw', 'mover_type', 'n_events', 'n_events_ee', 'n_obs', 'n_switch',
             'switch', 'switch_consec', 'gap', 'occ_prev', 'seg', 'is_r0', 'analysis', 'educ_bin', 'size_bin',
-            'age5', 'state', 'county', 'kids', 'hh_comp', 'hh_size', 'avg_age_hh_head', 'projection_factor',
+            'age5', 'state', 'county', 'kids', 'hh_comp', 'hh_size', 'year_state', 'main_sample', 'avg_age_hh_head', 'projection_factor',
             'real_income', 'income_rank', 'n_heads', 'marital_status', 'young_child', 'death_state', 'educ_yrs',
             'm_birth', 'r_birth', 'birth_grp', 'm_death', 'r_death', 'death_grp', 'm_educ', 'r_educ', 'educ_grp',
             'educ_orig', 'educ_dest', 'delta_educ_hei'] + [v for v in OUTCOMES if v != 'real_income']

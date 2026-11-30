@@ -55,6 +55,8 @@ eststo m7: reghdfejl fz_hei_usda (D.real_income=D.iv_income_fips) [pw = projecti
 eststo m8: ivreghdfe D.z_hei_usda (f_inc = f_iv) [pw = projection_factor] if main_sample == 1, ///
 	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
+	
+	
 // ============================================================================
 // The same forward-diff and pre-trend on the HEI from Syndigo labels
 // (identical non-mover sample and spec; only the HI nutrition source differs)

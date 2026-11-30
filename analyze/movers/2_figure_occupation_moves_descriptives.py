@@ -302,7 +302,6 @@ def tables(df, ev, means, counts, mv, stats, n_blip):
         'Income (\\$k)': (means['income_w'] * 10).round(1),
         'Age': means['age_w'].round(1),
         'HEI': means['ybar_hei_usda'].round(1),
-        'Simple index (USDA)': means['ybar_hi_usda'].round(2),
         'Simple index (Syndigo)': means['ybar_hi'].round(2),
         'Leave rate (\\%)': out_rate.reindex(range(1, 13)).round(1),
         'Share of arrivals (\\%)': in_share.reindex(range(1, 13)).round(1),
