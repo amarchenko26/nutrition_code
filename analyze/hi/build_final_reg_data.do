@@ -142,6 +142,9 @@ ren spend_soft_drinks___carbonated spend_soda
 ren spend_ice_cream___bulk spend_icecream
 ren panel_year year 
 
+// state-by-year fixed effects
+egen year_state = group(year fips_state_code)
+
 // ============================================================================
 // Outcome lists, used for the changes from t to t+1 below.
 //
