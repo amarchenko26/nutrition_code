@@ -9,62 +9,61 @@ use "$gdir/final_reg_data.dta", replace
 eststo clear
 
 preserve 
-keep if movers_f == 0 // No FIPS FE needed!!
 
 // (1) OLS - no controls
 // OLS beta, no HH fixed effects = .0028, t = 33
-eststo m1: reghdfe hi real_income [pw = projection_factor], ///
+eststo m1: reghdfe hi real_income [pw = projection_factor] if main_sample == 1, ///
 	 cluster(fips)
 
 // (2) OLS - with HH fixed effects
 // OLS beta = .00015, t = 1.67
-eststo m2: reghdfe hi real_income [pw = projection_factor], ///
-	absorb(year hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
+eststo m2: reghdfe hi real_income [pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // (3) First stage
 // first stage (beta = .327, t = 51)
-eststo m3: reghdfejl real_income iv_income_fips [pw = projection_factor], ///
-	absorb(year hhid hh_size kids hh_comp avg_age_hh_head) vce(cluster zip_code)
+eststo m3: reghdfejl real_income iv_income_fips [pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) vce(cluster zip_code)
 
 // (4) 2SLS FIPS
 // 2SLS FIPS (beta = .0019***)
-eststo m4: reghdfejl hi (real_income=iv_income_fips) [pw = projection_factor], ///
-	absorb(year hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
+eststo m4: reghdfejl hi (real_income=iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // (5) Small-share HHs IV
 // Small-share HHs: restrict to HHs whose cell is <25% of their zip's weight.
 // These HHs' national wage shift can't mechanically drive their local area income.
 // beta = .0024***
 eststo m5: ivreghdfe hi (real_income=iv_income_zip) [pw = projection_factor] ///
-	if cell_zip_share < 0.25, ///
-	absorb(year hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
+	if main_sample == 1 & cell_zip_share < 0.25, ///
+	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // (6) FD
 // FD .001 t = 1.02
-eststo m6: reghdfejl D.hi (D.real_income=D.iv_income_fips) [pw = projection_factor], ///
-	absorb(year hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
+eststo m6: reghdfejl D.hi (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // (7) Forward diff
 // Forward diff (t+1-t) on (t - t-1)
 // beta = .0026, t = 1.88**
-eststo m7: reghdfejl f_hi (D.real_income=D.iv_income_fips) [pw = projection_factor], ///
-	absorb(year hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
+eststo m7: reghdfejl f_hi (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // (8) Pre-trend
 // placebo test -- regress future change in income on past change in nutrition
 // -.00003, p = .848
-eststo m8: ivreghdfe D.hi (f_inc = f_iv) [pw = projection_factor], ///
-	absorb(year hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
+eststo m8: ivreghdfe D.hi (f_inc = f_iv) [pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // ============================================================================
 // USDA-based HI: re-run the key forward-diff and pre-trend on hi_usda
 // (identical non-mover sample and spec; only the HI nutrition source differs)
 // ============================================================================
-eststo m7_usda: reghdfejl f_hi_usda (D.real_income=D.iv_income_fips) [pw = projection_factor], ///
-	absorb(year hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
+eststo m7_usda: reghdfejl f_hi_usda (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
-eststo m8_usda: ivreghdfe D.hi_usda (f_inc = f_iv) [pw = projection_factor], ///
-	absorb(year hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
+eststo m8_usda: ivreghdfe D.hi_usda (f_inc = f_iv) [pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // Side-by-side: Syndigo vs USDA HI (forward diff = main IV result; pre-trend = placebo)
 esttab m7 m7_usda m8 m8_usda, ///
@@ -111,8 +110,8 @@ xtile inc_q = baseline_income [aw=projection_factor], nquantiles(4)
 
 // 2SLS by quintile
 forvalues q = 1/4 {
-	reghdfejl hi (real_income=iv_income_fips) [pw = projection_factor] if movers==0 & inc_q == `q', ///
-	absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+	reghdfejl hi (real_income=iv_income_fips) [pw = projection_factor] if main_sample == 1 & inc_q == `q', ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
     
 	estimates store iv_q`q'
 }
@@ -150,8 +149,8 @@ graph export "$fdir/baseline_inc_blank.png", replace width(2400)
 	
 // 2SLS by quintile
 forvalues q = 1/4 {
-	reghdfejl real_income iv_income_fips [pw = projection_factor] if movers==0 & inc_q == `q', ///
-	absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+	reghdfejl real_income iv_income_fips [pw = projection_factor] if main_sample == 1 & inc_q == `q', ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
     
 	estimates store iv_q`q'
 }
@@ -167,8 +166,8 @@ gen occ_match = (male_head_occupation == baseline_occ)
 bysort hhid: egen occupation_stable = min(occ_match)
 
 reghdfejl hi (real_income = iv_income_fips) ///
-    [pw = projection_factor] if movers_f==0 & occupation_stable==1, ///
-    absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+    [pw = projection_factor] if main_sample == 1 & occupation_stable==1, ///
+    absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 
 *------------------------------------------------------------
@@ -180,13 +179,13 @@ reghdfejl hi (real_income = iv_income_fips) ///
 cap drop Dhat_income fhat_income r_fhi r_Dhat r_dhi r_fhat
 
 * Forward diff first stage
-reghdfe D.real_income D.iv_income_fips [pw = projection_factor], ///
-    absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+reghdfe D.real_income D.iv_income_fips [pw = projection_factor] if main_sample == 1, ///
+    absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 predict Dhat_income, xb        // fitted instrumented income
 
 * Pre-trend first stage  
-reghdfe f_inc f_iv [pw = projection_factor], ///
-    absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+reghdfe f_inc f_iv [pw = projection_factor] if main_sample == 1, ///
+    absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 predict fhat_income, xb        // fitted instrumented income
 
 
@@ -194,21 +193,21 @@ predict fhat_income, xb        // fitted instrumented income
 * binscatter can't absorb HDFEs, so partial them out manually
 
 * -- Forward diff --
-reghdfe f_hi [pw = projection_factor], ///
-    absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips) resid
+reghdfe f_hi [pw = projection_factor] if main_sample == 1, ///
+    absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips) resid
 predict r_fhi, resid
 
-reghdfe Dhat_income [pw = projection_factor], ///
-    absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips) resid
+reghdfe Dhat_income [pw = projection_factor] if main_sample == 1, ///
+    absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips) resid
 predict r_Dhat, resid
 
 * -- Pre-trend --
-reghdfe D.hi [pw = projection_factor], ///
-    absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips) resid
+reghdfe D.hi [pw = projection_factor] if main_sample == 1, ///
+    absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips) resid
 predict r_dhi, resid
 
-reghdfe fhat_income [pw = projection_factor], ///
-    absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips) resid
+reghdfe fhat_income [pw = projection_factor] if main_sample == 1, ///
+    absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips) resid
 predict r_fhat, resid
 
 
@@ -258,8 +257,8 @@ foreach var in `diet_vars' `spend_vars' {
 ************* Diet vars
 foreach var in `diet_vars' {
 	quietly eststo f_`var': ivreghdfe f_`var' (D.real_income=D.iv_income_fips) ///
-        [pw = projection_factor] if movers_f == 0, ///
-		absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+        [pw = projection_factor] if main_sample == 1, ///
+		absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
     quietly summarize f_`var' if e(sample)
     local mean_`var' = r(mean)
     estadd scalar mean_y = `mean_`var'': f_`var'
@@ -269,8 +268,8 @@ foreach var in `diet_vars' {
 foreach var in `spend_vars' {
 	
 	quietly eststo f_`var': ivreghdfe f_`var' (D.real_income=D.iv_income_fips) ///
-        [pw = projection_factor] if movers_f == 0, ///
-		absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+        [pw = projection_factor] if main_sample == 1, ///
+		absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
     quietly summarize f_`var' if e(sample)
     local mean_`var' = r(mean)
     estadd scalar mean_y = `mean_`var'': f_`var'
@@ -295,8 +294,8 @@ esttab f_spend_total f_spend_high_sugar f_spend_share_produce f_total_cals f_sug
 ************* Health vars
 local health_vars any_diabetes obesity any_metabolic_disease cholesterol diabetes_type2 heart_disease hypertension
 foreach var in `health_vars' {
-    eststo `var': ivreghdfe F3.`var' (D.real_income=D.iv_income_fips) [pw = projection_factor] if movers_f==0, ///
-    absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+    eststo `var': ivreghdfe F3.`var' (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+    absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
     quietly summarize `var' if e(sample)
     local mean_`var' = r(mean)
@@ -316,17 +315,17 @@ esttab any_metabolic_disease hypertension obesity cholesterol  ///
 	
 	
 ************* Num trips 
-ivreghdfe n_trips (real_income=iv_income_fips) [pw = projection_factor] if movers_f==0, ///
-    absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+ivreghdfe n_trips (real_income=iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+    absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 
-ivreghdfe f_n_trips (D.real_income=D.iv_income_fips) [pw = projection_factor] if movers_f==0, ///
-    absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+ivreghdfe f_n_trips (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+    absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 	
 ************* Prep time
 cap gen f_prep_time = F.prep_time - prep_time
-ivreghdfe f_prep_time (D.real_income=D.iv_income_fips) [pw = projection_factor] if movers_f==0, absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+ivreghdfe f_prep_time (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 
 ************* Labor supply (hours worked, employment, by sex of head)
@@ -337,7 +336,7 @@ ivreghdfe f_prep_time (D.real_income=D.iv_income_fips) [pw = projection_factor] 
 *------------------------------------------------------------
 
 	
-reghdfejl male_head_occupation  (real_income = iv_income_fips) [pw = projection_factor] if movers_f==0, absorb(year hhid kids hh_comp) cluster(fips)
+reghdfejl male_head_occupation  (real_income = iv_income_fips) [pw = projection_factor] if main_sample == 1, absorb(year_state hhid hh_size kids hh_comp) cluster(fips)
 	
 	
 	
@@ -357,8 +356,8 @@ foreach var in `diet_vars' `spend_vars' `health_vars' {
 local diet_vars whole produce sugar_per_1000cal total_cals
 foreach var in `diet_vars' {
     eststo f_`var': ivreghdfe f_`var' (D.real_income=D.iv_income_fips) ///
-        [pw = projection_factor] if movers_f == 0, ///
-		absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+        [pw = projection_factor] if main_sample == 1, ///
+		absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 }
 esttab f_whole f_produce f_sugar_per_1000cal f_total_cals, ///
     keep(D.real_income) compress ///
@@ -371,8 +370,8 @@ esttab f_whole f_produce f_sugar_per_1000cal f_total_cals, ///
 local spend_vars spend_total spend_produce spend_high_sugar spend_soda spend_cookies spend_icecream spend_share_produce
 foreach var in `spend_vars' {
     eststo f_`var': ivreghdfe f_`var' (D.real_income=D.iv_income_fips) ///
-        [pw = projection_factor] if movers_f == 0, ///
-		absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+        [pw = projection_factor] if main_sample == 1, ///
+		absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 }
 esttab f_spend_total f_spend_produce f_spend_high_sugar f_spend_soda f_spend_cookies f_spend_icecream f_spend_share_produce, ///
     keep(D.real_income) compress ///
@@ -385,8 +384,8 @@ esttab f_spend_total f_spend_produce f_spend_high_sugar f_spend_soda f_spend_coo
 local health_vars any_diabetes any_metabolic_disease cholesterol diabetes_type1 diabetes_type2 heart_disease hypertension obesity
 foreach var in `health_vars' {
     eststo `var': ivreghdfe `var' (real_income=iv_income_fips) ///
-        [pw = projection_factor] if movers_f == 0, ///
-		absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+        [pw = projection_factor] if main_sample == 1, ///
+		absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 }
 esttab any_diabetes any_metabolic_disease cholesterol diabetes_type1 diabetes_type2 heart_disease hypertension obesity, ///
     keep(real_income) compress ///
