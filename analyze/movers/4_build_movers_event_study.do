@@ -22,6 +22,7 @@
 do "/Users/anyamarchenko/Documents/GitHub/nutrition_code/paths.do"
 clear all
 set more off
+set graphics on
 
 use "$idir/movers/movers_events_panel.dta", clear
 
@@ -53,6 +54,7 @@ gen dd_m5 = d_m5 * delta_real_income
 gen dd_m4 = d_m4 * delta_real_income
 gen dd_m3 = d_m3 * delta_real_income
 gen dd_m2 = d_m2 * delta_real_income
+gen dd_m1 = 0     // the year before the move: the comparison year, drawn at zero in the figures
 gen dd_p0 = d_p0 * delta_real_income
 gen dd_p1 = d_p1 * delta_real_income
 gen dd_p2 = d_p2 * delta_real_income
@@ -71,7 +73,7 @@ gen dd_p7 = d_p7 * delta_real_income
 // ============================================================================
 
 reghdfe real_income ///
-	dd_m7 dd_m6 dd_m5 dd_m4 dd_m3 dd_m2 dd_p0 dd_p1 dd_p2 dd_p3 dd_p4 dd_p5 dd_p6 dd_p7 ///
+	dd_m7 dd_m6 dd_m5 dd_m4 dd_m3 dd_m2 dd_m1 dd_p0 dd_p1 dd_p2 dd_p3 dd_p4 dd_p5 dd_p6 dd_p7 ///
 	d_m7 d_m6 d_m5 d_m4 d_m3 d_m2 d_p0 d_p1 d_p2 d_p3 d_p4 d_p5 d_p6 d_p7 ///
 	[pw = projection_factor] if main_sample == 1 & emp2emp == 1 & single == 1, ///
 	absorb($FE) cluster(hhid)
@@ -80,6 +82,18 @@ reghdfe real_income ///
 lincom (dd_p1 + dd_p2 + dd_p3) / 3
 // average over years 2 to 4 before the move (should be zero)
 lincom (dd_m4 + dd_m3 + dd_m2) / 3
+
+// figure: the coefficient of each year relative to the move, with 95% intervals
+coefplot, keep(dd_m7 dd_m6 dd_m5 dd_m4 dd_m3 dd_m2 dd_m1 dd_p0 dd_p1 dd_p2 dd_p3 dd_p4 dd_p5 dd_p6 dd_p7) omitted vertical ///
+	coeflabels(dd_m7 = "-7" dd_m6 = "-6" dd_m5 = "-5" dd_m4 = "-4" dd_m3 = "-3" dd_m2 = "-2" dd_m1 = "-1" ///
+	dd_p0 = "0" dd_p1 = "1" dd_p2 = "2" dd_p3 = "3" dd_p4 = "4" dd_p5 = "5" dd_p6 = "6" dd_p7 = "7") ///
+	yline(0, lcolor(gray)) xline(7.5, lcolor(gray) lpattern(dash)) ///
+	mcolor(navy) msize(large) ciopts(recast(rcap) lcolor(navy) lwidth(medthick)) ///
+	title("Own income", size(vlarge)) ///
+	xtitle("Year relative to the move", size(large)) ///
+	ytitle("Own income per dollar of the gap", size(large)) ///
+	xlabel(, labsize(large)) ylabel(, labsize(large)) ///
+	name(g_income, replace)
 
 
 // ============================================================================
@@ -90,7 +104,7 @@ lincom (dd_m4 + dd_m3 + dd_m2) / 3
 // ============================================================================
 
 reghdfe z_hei_usda ///
-	dd_m7 dd_m6 dd_m5 dd_m4 dd_m3 dd_m2 dd_p0 dd_p1 dd_p2 dd_p3 dd_p4 dd_p5 dd_p6 dd_p7 ///
+	dd_m7 dd_m6 dd_m5 dd_m4 dd_m3 dd_m2 dd_m1 dd_p0 dd_p1 dd_p2 dd_p3 dd_p4 dd_p5 dd_p6 dd_p7 ///
 	d_m7 d_m6 d_m5 d_m4 d_m3 d_m2 d_p0 d_p1 d_p2 d_p3 d_p4 d_p5 d_p6 d_p7 ///
 	[pw = projection_factor] if main_sample == 1 & emp2emp == 1 & single == 1, ///
 	absorb($FE) cluster(hhid)
@@ -99,5 +113,21 @@ reghdfe z_hei_usda ///
 lincom (dd_p1 + dd_p2 + dd_p3) / 3
 // average over years 2 to 4 before the move (should be zero)
 lincom (dd_m4 + dd_m3 + dd_m2) / 3
+
+// figure: the coefficient of each year relative to the move, with 95% intervals
+coefplot, keep(dd_m7 dd_m6 dd_m5 dd_m4 dd_m3 dd_m2 dd_m1 dd_p0 dd_p1 dd_p2 dd_p3 dd_p4 dd_p5 dd_p6 dd_p7) omitted vertical ///
+	coeflabels(dd_m7 = "-7" dd_m6 = "-6" dd_m5 = "-5" dd_m4 = "-4" dd_m3 = "-3" dd_m2 = "-2" dd_m1 = "-1" ///
+	dd_p0 = "0" dd_p1 = "1" dd_p2 = "2" dd_p3 = "3" dd_p4 = "4" dd_p5 = "5" dd_p6 = "6" dd_p7 = "7") ///
+	yline(0, lcolor(gray)) xline(7.5, lcolor(gray) lpattern(dash)) ///
+	mcolor(maroon) msize(large) ciopts(recast(rcap) lcolor(maroon) lwidth(medthick)) ///
+	title("HEI", size(vlarge)) ///
+	xtitle("Year relative to the move", size(large)) ///
+	ytitle("HEI (SD) per 10,000 dollars of the gap", size(large)) ///
+	xlabel(, labsize(large)) ylabel(, labsize(large)) ///
+	name(g_hei, replace)
+
+// the two panels side by side
+graph combine g_income g_hei, cols(2) xsize(12) ysize(5)
+graph export "$fdir/movers/event_study_one_move.png", replace width(2400)
 
 di "4_build_movers_event_study.do complete"
