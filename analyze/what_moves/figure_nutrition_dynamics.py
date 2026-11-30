@@ -17,8 +17,7 @@ included:
    thing inside a household, so year effects cannot be added).
 
 Exhibits 2 and 3 are drawn for HEI, sugar per 1,000 kcal (Syndigo and USDA labels) and the soda share of grocery
-spending (coordinator's addition, 2026-11-05). Outcomes: full HEI (hei_usda), the simple index (hi_allcott, standardized, winsorized at the
-0.5th/99.5th percentiles), sugar (g) and sodium (mg) per 1,000 kcal, produce share of calories and
+spending (coordinator's addition, 2026-11-05). Outcomes: full HEI (hei_usda), sugar (g) and sodium (mg) per 1,000 kcal, produce share of calories and
 ultra-processed share of calories (both from the calorie panel, %), calories per adult
 equivalent per day (dictionary densities, complete rosters, winsorized at p1/p99).
 Inputs: interim/panel_dataset/panel_hh_year.parquet, hei_usda_panel.parquet,
@@ -49,7 +48,7 @@ BLUE, RED, ORANGE, GREY = '#2c5f8a', '#a63d40', '#fc8d59', '#999999'
 plt.rcParams.update({'font.size': 14, 'axes.labelsize': 15, 'axes.titlesize': 15, 'xtick.labelsize': 13,
                      'ytick.labelsize': 13, 'legend.fontsize': 12, 'axes.spines.top': False, 'axes.spines.right': False})
 
-OUTCOMES = [('hei_z', 'HEI (SD)'), ('hi_allcott', 'Simple index (SD units)'), ('sugar_1000', 'Sugar, g per 1,000 kcal'),
+OUTCOMES = [('hei_z', 'HEI (SD)'), ('sugar_1000', 'Sugar, g per 1,000 kcal'),
             ('sodium_1000', 'Sodium, mg per 1,000 kcal'), ('produce_share', 'Produce share of calories (%)'),
             ('upf_share', 'Ultra-processed share of calories (%)'), ('cals_ae_day', 'Calories per adult equivalent per day'),
             ('sugar_usda_1000', 'Sugar, g per 1,000 kcal (USDA labels)'), ('soda_spend_share', 'Soda share of grocery spending (%)')]
@@ -63,7 +62,7 @@ def log(msg):
 
 def load():
     pan = pd.read_parquet(idir / 'panel_dataset' / 'panel_hh_year.parquet',
-                          columns=['household_code', 'panel_year', 'hi_allcott', 'sugar_per_1000cal', 'sodium_per_1000cal',
+                          columns=['household_code', 'panel_year', 'sugar_per_1000cal', 'sodium_per_1000cal',
                                    'real_income', 'household_size', 'avg_age_hh_head', 'projection_factor'])
     hei = pd.read_parquet(idir / 'panel_dataset' / 'hei_usda_panel.parquet', columns=['household_code', 'panel_year', 'hei_usda'])
     nova = pd.read_parquet(idir / 'health' / 'nova_calorie_panel.parquet',
@@ -87,8 +86,6 @@ def load():
     df['cals_ae_day'] = np.where(df['ae_complete'] == 1, df['cals_all'] / df['ae_total'] / 365, np.nan)
     lo, hi_ = df['cals_ae_day'].quantile([0.01, 0.99])
     df['cals_ae_day'] = df['cals_ae_day'].clip(lo, hi_)
-    lo, hi_ = df['hi_allcott'].quantile([0.005, 0.995])
-    df['hi_allcott'] = df['hi_allcott'].clip(lo, hi_)
     df = df.sort_values(['household_code', 'panel_year']).reset_index(drop=True)
     log(f'panel: {len(df):,} household-years, {df.household_code.nunique():,} households')
     return df

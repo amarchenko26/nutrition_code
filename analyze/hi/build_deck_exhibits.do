@@ -12,12 +12,12 @@ preserve
 
 // (1) OLS - no controls
 // OLS beta, no HH fixed effects = .0028, t = 33
-eststo m1: reghdfe hi real_income [pw = projection_factor] if main_sample == 1, ///
+eststo m1: reghdfe z_hei_usda real_income [pw = projection_factor] if main_sample == 1, ///
 	 cluster(fips)
 
 // (2) OLS - with HH fixed effects
 // OLS beta = .00015, t = 1.67
-eststo m2: reghdfe hi real_income [pw = projection_factor] if main_sample == 1, ///
+eststo m2: reghdfe z_hei_usda real_income [pw = projection_factor] if main_sample == 1, ///
 	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // (3) First stage
@@ -27,49 +27,49 @@ eststo m3: reghdfejl real_income iv_income_fips [pw = projection_factor] if main
 
 // (4) 2SLS FIPS
 // 2SLS FIPS (beta = .0019***)
-eststo m4: reghdfejl hi (real_income=iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+eststo m4: reghdfejl z_hei_usda (real_income=iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
 	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // (5) Small-share HHs IV
 // Small-share HHs: restrict to HHs whose cell is <25% of their zip's weight.
 // These HHs' national wage shift can't mechanically drive their local area income.
 // beta = .0024***
-eststo m5: ivreghdfe hi (real_income=iv_income_zip) [pw = projection_factor] ///
+eststo m5: ivreghdfe z_hei_usda (real_income=iv_income_zip) [pw = projection_factor] ///
 	if main_sample == 1 & cell_zip_share < 0.25, ///
 	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // (6) FD
 // FD .001 t = 1.02
-eststo m6: reghdfejl D.hi (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+eststo m6: reghdfejl D.z_hei_usda (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
 	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // (7) Forward diff
 // Forward diff (t+1-t) on (t - t-1)
 // beta = .0026, t = 1.88**
-eststo m7: reghdfejl f_hi (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+eststo m7: reghdfejl fz_hei_usda (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
 	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // (8) Pre-trend
 // placebo test -- regress future change in income on past change in nutrition
 // -.00003, p = .848
-eststo m8: ivreghdfe D.hi (f_inc = f_iv) [pw = projection_factor] if main_sample == 1, ///
+eststo m8: ivreghdfe D.z_hei_usda (f_inc = f_iv) [pw = projection_factor] if main_sample == 1, ///
 	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // ============================================================================
-// USDA-based HI: re-run the key forward-diff and pre-trend on hi_usda
+// The same forward-diff and pre-trend on the HEI from Syndigo labels
 // (identical non-mover sample and spec; only the HI nutrition source differs)
 // ============================================================================
-eststo m7_usda: reghdfejl f_hi_usda (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+eststo m7_syndigo: reghdfejl fz_hei_syndigo (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
 	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
-eststo m8_usda: ivreghdfe D.hi_usda (f_inc = f_iv) [pw = projection_factor] if main_sample == 1, ///
+eststo m8_syndigo: ivreghdfe D.z_hei_syndigo (f_inc = f_iv) [pw = projection_factor] if main_sample == 1, ///
 	absorb(year_state hhid hh_size kids hh_comp avg_age_hh_head) cluster(fips)
 
 // Side-by-side: Syndigo vs USDA HI (forward diff = main IV result; pre-trend = placebo)
-esttab m7 m7_usda m8 m8_usda, ///
+esttab m7 m7_syndigo m8 m8_syndigo, ///
 	keep(D.real_income f_inc) b(4) se(4) ///
 	star(* 0.10 ** 0.05 *** 0.01) ///
-	mtitles("FwdDiff Syndigo" "FwdDiff USDA" "Pre-trend Syndigo" "Pre-trend USDA") ///
+	mtitles("FwdDiff USDA" "FwdDiff Syndigo" "Pre-trend USDA" "Pre-trend Syndigo") ///
 	stats(N, fmt(%9.0fc) labels("N"))
 
 // Export to LaTeX
@@ -110,7 +110,7 @@ xtile inc_q = baseline_income [aw=projection_factor], nquantiles(4)
 
 // 2SLS by quintile
 forvalues q = 1/4 {
-	reghdfejl hi (real_income=iv_income_fips) [pw = projection_factor] if main_sample == 1 & inc_q == `q', ///
+	reghdfejl z_hei_usda (real_income=iv_income_fips) [pw = projection_factor] if main_sample == 1 & inc_q == `q', ///
 	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
     
 	estimates store iv_q`q'
@@ -165,7 +165,7 @@ bysort hhid (year): gen baseline_occ = male_head_occupation[1]
 gen occ_match = (male_head_occupation == baseline_occ)
 bysort hhid: egen occupation_stable = min(occ_match)
 
-reghdfejl hi (real_income = iv_income_fips) ///
+reghdfejl z_hei_usda (real_income = iv_income_fips) ///
     [pw = projection_factor] if main_sample == 1 & occupation_stable==1, ///
     absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
@@ -193,7 +193,7 @@ predict fhat_income, xb        // fitted instrumented income
 * binscatter can't absorb HDFEs, so partial them out manually
 
 * -- Forward diff --
-reghdfe f_hi [pw = projection_factor] if main_sample == 1, ///
+reghdfe fz_hei_usda [pw = projection_factor] if main_sample == 1, ///
     absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips) resid
 predict r_fhi, resid
 
@@ -202,7 +202,7 @@ reghdfe Dhat_income [pw = projection_factor] if main_sample == 1, ///
 predict r_Dhat, resid
 
 * -- Pre-trend --
-reghdfe D.hi [pw = projection_factor] if main_sample == 1, ///
+reghdfe D.z_hei_usda [pw = projection_factor] if main_sample == 1, ///
     absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips) resid
 predict r_dhi, resid
 
@@ -406,13 +406,13 @@ esttab any_diabetes any_metabolic_disease cholesterol diabetes_type1 diabetes_ty
 capture confirm file "$idir/panel_dataset/ssiv_zip_year.dta"
 if _rc == 0 {
 	preserve 
-	collapse (mean) hi real_income [aw=projection_factor], by(zip_code year)
+	collapse (mean) z_hei_usda real_income [aw=projection_factor], by(zip_code year)
 
 	merge 1:1 zip_code year using "$idir/panel_dataset/ssiv_zip_year.dta", ///
 		keepusing(ssiv_income) ///
 		keep(master match)
 
-	ivreghdfe hi (real_income=ssiv_income), ///
+	ivreghdfe z_hei_usda (real_income=ssiv_income), ///
 		absorb(year zip_code) robust
 
 	restore 
@@ -425,10 +425,10 @@ if _rc == 0 {
 
 preserve 
 
-collapse obesity n_dietary_conditions hypertension heart_disease diabetes_type1 diabetes_type2 cholesterol any_metabolic_disease hi real_income avg_age_hh_head hh_comp [pw=projection_factor], by(hhid)
+collapse obesity n_dietary_conditions hypertension heart_disease diabetes_type1 diabetes_type2 cholesterol any_metabolic_disease z_hei_usda real_income avg_age_hh_head hh_comp [pw=projection_factor], by(hhid)
 
 #delimit ; 
-binscatter diabetes_type2 hi, 
+binscatter diabetes_type2 z_hei_usda, 
     n(50)
     msymbol(O)
     linetype(lfit)
@@ -438,7 +438,7 @@ binscatter diabetes_type2 hi,
     replace
 ;
 
-binscatter obesity hi, 
+binscatter obesity z_hei_usda, 
     n(50)
     msymbol(O)
     linetype(lfit)
@@ -447,7 +447,7 @@ binscatter obesity hi,
     savegraph("$fdir/corr_ob_hi.png")
     replace;
 	
-binscatter cholesterol hi, 
+binscatter cholesterol z_hei_usda, 
     n(50)
     msymbol(O)
     linetype(lfit)
@@ -456,7 +456,7 @@ binscatter cholesterol hi,
     savegraph("$fdir/corr_chol_hi.png")
     replace;
 
-binscatter any_metabolic_disease hi, 
+binscatter any_metabolic_disease z_hei_usda, 
     n(50)
     msymbol(O)
     linetype(lfit)
@@ -489,7 +489,7 @@ binscatter diabetes_type2 real_income,
 	
 binscatter diabetes_type2 real_income, 
     n(40)
-	controls(hi)
+	controls(z_hei_usda)
     msymbol(O)
     linetype(qfit)
     xtitle("HH income $1000s (CONTROLLING FOR HI)")
@@ -497,7 +497,7 @@ binscatter diabetes_type2 real_income,
     savegraph("$fdir/corr_diab_inc2.png")
     replace;
 	
-binscatter diabetes_type2 hi, 
+binscatter diabetes_type2 z_hei_usda, 
     n(40)
 	controls(real_income)
     msymbol(O)
@@ -508,7 +508,7 @@ binscatter diabetes_type2 hi,
     replace;
 
 	
-binscatter hi real_income, 
+binscatter z_hei_usda real_income, 
     n(50)
     msymbol(O)
     linetype(qfit)

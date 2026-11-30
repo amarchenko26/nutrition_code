@@ -14,8 +14,6 @@ Outputs: tabs/what_moves/hei_scale.tex (items asked in every survey year) and he
    reported obesity and type 2 diabetes, all on the 2016-17 BMI sample.
 2. By age: the change in HEI within a household by age of the heads, net of the calendar year. Age and year rise together, so differences across ages
    are identified and the common level is not.
-3. The linear HEI (lhei_usda) against the two numbers Allcott et al. publish for theirs: correlation with HEI 0.91, top minus bottom income quartile
-   0.56 standard deviations conditional on household size, age and year, 0.67 BMI and 1.9 points of diabetes.
 """
 import sys
 from pathlib import Path
@@ -54,13 +52,12 @@ def write_table(health, b_iv, outs, fname):
     print('\n'.join(tex))
 
 
-def health_table(mem, hh, sd, lsd, b_iv, se_iv, outs, fname):
+def health_table(mem, hh, sd, b_iv, se_iv, outs, fname):
     """Each outcome on the household's mean HEI (SD), one sample for every column; survey-year dummies with the controls."""
     x = mem.merge(hh, on='household_code', how='inner')
     x['age5m'] = (np.floor(x['age'] / 5) * 5).astype(int)
     x['agesex'] = x['age5m'].astype(str) + '_' + x['gender'].astype(str)
     x['hei_z'] = x['hei'] / sd       # household mean HEI in SD across household-years
-    x['lhei_z'] = x['lhei'] / lsd
     x = x.dropna(subset=[y for y, _, _ in outs] + ['hei_z']).reset_index(drop=True)
     early = x['panel_year'] <= 2015
     print(f"  {len(x):,} adult-years ({early.sum():,} in 2011-2015, {(~early).sum():,} from 2016), {x['household_code'].nunique():,} households; "
@@ -84,8 +81,7 @@ def health_table(mem, hh, sd, lsd, b_iv, se_iv, outs, fname):
     for y, lab, _ in outs:
         for name, X, z in [('no controls', None, False), ('age x sex, income, education, race, Hispanic, size, children, region, survey year', ctrl, False), ('same + ZIP', ctrl, True)]:
             b, se, n, mean = run(y, 'hei_z', X, z)
-            bl, sel, _, _ = run(y, 'lhei_z', X, z)
-            print(f"  {lab}, {name}: per SD of HEI {b:+.3f} ({se:.3f}); per {b_iv:.3f} SD {b * b_iv:+.4f}; per 0.56 SD of the linear HEI {bl * 0.56:+.3f} ({sel * 0.56:.3f})")
+            print(f"  {lab}, {name}: per SD of HEI {b:+.3f} ({se:.3f}); per {b_iv:.3f} SD {b * b_iv:+.4f}")
             if X is not None and not z:
                 health[y] = {'b': b * b_iv, 'se': np.sqrt((b_iv * se) ** 2 + (b * se_iv) ** 2), 'n': n, 'mean': mean}
     write_table(health, b_iv, outs, fname)
@@ -93,7 +89,7 @@ def health_table(mem, hh, sd, lsd, b_iv, se_iv, outs, fname):
 
 def main():
     h, sd = household_means()
-    d = pd.read_parquet(idir / 'panel_dataset' / 'hei_usda_panel.parquet', columns=['household_code', 'panel_year', 'hei_usda', 'lhei_usda', 'projection_factor'])
+    d = pd.read_parquet(idir / 'panel_dataset' / 'hei_usda_panel.parquet', columns=['household_code', 'panel_year', 'hei_usda', 'projection_factor'])
     # the paper's main estimate: non-movers employed at t-1 with heads under 60 (`do 13_build_ols_iv_clean.do u60`, since 2026-11-18)
     iv = pd.read_csv(idir / 'what_moves' / 'iv_main_estimates.csv').set_index('outcome').loc['hei_usda']
     b_iv, se_iv = float(iv['b']), float(iv['se'])
@@ -106,13 +102,11 @@ def main():
     mem['diab'] = 100 * mem['diabetes_type2'].fillna(0).astype(float)
     mem['hyper'] = 100 * mem['hypertension'].fillna(0).astype(float)
     mem['obese'] = np.where(mem['bmi'].notna(), 100 * (mem['bmi'] >= 30).astype(float), np.nan)
-    lh = d.groupby('household_code').agg(lhei=('lhei_usda', 'mean')).reset_index()
-    hh = h.drop(columns=['w']).merge(lh, left_on='hhid', right_on='household_code', how='left')
-    lsd = np.sqrt(np.average((d.lhei_usda - wm(d.lhei_usda, d.projection_factor)) ** 2, weights=d.projection_factor))
+    hh = h.drop(columns=['w']).rename(columns={'hhid': 'household_code'})
     print('\n1a. Health items asked every year, adults 20+, 2011-2023')
-    health_table(mem, hh, sd, lsd, b_iv, se_iv, TAB_ALL, 'hei_scale.tex')
+    health_table(mem, hh, sd, b_iv, se_iv, TAB_ALL, 'hei_scale.tex')
     print('\n1b. BMI, adults 20+, 2016-17')
-    health_table(mem[mem['panel_year'].isin([2016, 2017]) & mem['bmi'].between(12, 80)], hh, sd, lsd, b_iv, se_iv, TAB_BMI, 'hei_scale_bmi.tex')
+    health_table(mem[mem['panel_year'].isin([2016, 2017]) & mem['bmi'].between(12, 80)], hh, sd, b_iv, se_iv, TAB_BMI, 'hei_scale_bmi.tex')
 
     # ---- 2. age
     print('\n2. HEI within a household by age of the heads')
@@ -137,19 +131,6 @@ def main():
     gy = rr.groupby('year')
     rr['yr_m'] = rr['hei_usda'] - gy['wy'].transform('sum') / gy['projection_factor'].transform('sum')
     print('  mean HEI by age, net of the year, across households:', {str(k): round(np.average(v['yr_m'], weights=v['projection_factor']), 2) for k, v in rr.groupby('age_b', observed=True)})
-
-    # ---- 3. the linear HEI
-    print('\n3. Linear HEI against Allcott et al.')
-    pan = pd.read_parquet(idir / 'panel_dataset' / 'panel_hh_year.parquet', columns=['household_code', 'panel_year', 'real_income', 'household_size', 'avg_age_hh_head'])
-    z = d.merge(pan, on=['household_code', 'panel_year'], how='inner').dropna(subset=['real_income', 'household_size', 'avg_age_hh_head'])
-    for v, lab in [('lhei_usda', 'linear HEI'), ('hei_usda', 'HEI')]:
-        mu_ = wm(z[v], z['projection_factor'])
-        s_ = np.sqrt(np.average((z[v] - mu_) ** 2, weights=z['projection_factor']))
-        z['zv'] = (z[v] - mu_) / s_
-        z['q'] = z.groupby('panel_year')['real_income'].transform(lambda s: pd.qcut(s.rank(method='first'), 4, labels=False))
-        XX = pd.concat([pd.get_dummies(z['q'].astype(int), prefix='q', dtype=float).iloc[:, 1:], pd.get_dummies(z['panel_year'].astype(int), prefix='y', dtype=float), pd.get_dummies(z['household_size'].clip(upper=9).astype(int), prefix='s', dtype=float).iloc[:, 1:], z[['avg_age_hh_head']].astype(float)], axis=1)
-        ff = sm.WLS(z['zv'], XX, weights=z['projection_factor']).fit(cov_type='cluster', cov_kwds={'groups': z['household_code'].values})
-        print(f"  {lab}: SD {s_:.2f}; correlation with HEI {np.corrcoef(z[v], z['hei_usda'])[0, 1]:.3f}; top minus bottom income quartile {ff.params['q_3']:.3f} SD ({ff.bse['q_3']:.3f})")
 
 
 if __name__ == '__main__':

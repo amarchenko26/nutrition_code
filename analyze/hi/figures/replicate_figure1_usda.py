@@ -8,7 +8,6 @@ Outputs are suffixed _usda -- the Syndigo originals are NOT overwritten.
   A) fig1a_sugars_usda        (sugar_per_1000cal_usda)
   B) fig1b_whole_grains_usda  (whole_usda)
   C) fig1c_produce_usda       (produce_usda)
-  D) fig1d_health_index_usda  (hi_usda_allcott)
 
 Income, demographics, weights, and controls all come from panel_hh_year.parquet
 (source-independent), so any difference vs. the originals reflects the
@@ -48,7 +47,7 @@ hhy = pd.read_parquet(DATASET, columns=[
     'household_code', 'panel_year', 'hh_real_income_avg', 'avg_age_hh_head',
     'household_size', 'projection_factor'])
 usd = pd.read_parquet(USDAP, columns=[
-    'household_code', 'panel_year', 'hi_usda_allcott',
+    'household_code', 'panel_year',
     'sugar_per_1000cal_usda', 'produce_usda', 'whole_usda'])
 hhy = hhy[hhy['panel_year'].isin(YEARS)].merge(
     usd, on=['household_code', 'panel_year'], how='inner')
@@ -105,7 +104,6 @@ panels = [
     ('sugar_per_1000cal_usda', 'Sugars (g per 1,000 Cal)',                 ' ', 'fig1a_sugars_usda'),
     ('whole_usda',             'Share bread calories from whole grains',   ' ', 'fig1b_whole_grains_usda'),
     ('produce_usda',           'Calorie share from fruit+veg',             ' ', 'fig1c_produce_usda'),
-    ('hi_usda_allcott',        'Nutrition (std. dev.)',                    ' ', 'fig1d_health_index_usda'),
 ]
 for var, ylabel, title, fname in panels:
     log(f"  Plotting {var}...")

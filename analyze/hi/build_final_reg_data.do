@@ -9,9 +9,9 @@
 //   2. merge the nutrition outcomes
 //   3. rename, income in $10,000
 //   4. samples: non-movers, employed at t-1 (clean), heads under 60, main_sample
-//   5. changes from t to t+1 of every outcome
+//   5. the outcome: HEI in standard deviations and its change from t to t+1
 //   6. save
-// No outcome is winsorized (see the outcome lists below).
+// Nothing is winsorized.
 // The deck tables and figures that used to follow the save are in
 // analyze/hi/build_deck_exhibits.do.
 // ============================================================================
@@ -100,29 +100,26 @@ drop _merge
 // ============================================================================
 // Nutrition outcomes
 //
-// MAIN OUTCOME: the Healthy Eating Index from USDA labels, hei_usda (0-100).
-// lhei_usda is the linearized HEI of Allcott et al. from the same labels;
-// hei_usda_90 leaves out the fatty-acid component and rescales.
-// CHECK: the same two indices from Syndigo labels, hei_syndigo and lhei_syndigo.
-// OLDER SIMPLE INDEX (Allcott et al.'s Health Index formula): hi from Syndigo
-// labels (already in the household panel) and hi_usda from USDA labels, with
-// the parts of the diet from USDA labels (sugar, sodium, added sugar, produce,
-// whole grains).
+// OUTCOME: the Healthy Eating Index (0-100) from USDA labels, hei_usda.
+// CHECK: the same index from Syndigo labels, hei_syndigo.
+// These are the only two indices (Anya 2026-11-30).
+// Also merged: parts of the diet from USDA labels (calories, sugar, sodium,
+// added sugar, produce, whole grains).
 // ============================================================================
 
 // HEI, USDA labels (build/hi/full_hei/build_hei_panel.py)
 merge 1:1 household_code panel_year using "$idir/panel_dataset/hei_usda_panel.dta", ///
-	keepusing(hei_usda hei_usda_90 lhei_usda) keep(master match)
+	keepusing(hei_usda) keep(master match)
 drop _merge
 
 // HEI, Syndigo labels (build_hei_panel.py syndigo)
 merge 1:1 household_code panel_year using "$idir/panel_dataset/hei_syndigo_panel.dta", ///
-	keepusing(hei_syndigo lhei_syndigo) keep(master match)
+	keepusing(hei_syndigo) keep(master match)
 drop _merge
 
-// Simple index and parts of the diet, USDA labels (build/hi/usda/build_hi_usda_panel.py)
+// Parts of the diet, USDA labels (build/hi/usda/build_hi_usda_panel.py)
 merge 1:1 household_code panel_year using "$idir/panel_dataset/hi_usda_panel.dta", ///
-	keepusing(hi_usda hi_usda_allcott rHI_usda total_cals_usda ///
+	keepusing(total_cals_usda ///
 	sugar_per_1000cal_usda sodium_per_1000cal_usda addsugar_per_1000cal_usda ///
 	addsugar_cal_share_usda produce_usda whole_usda) keep(master match)
 drop _merge
@@ -146,22 +143,7 @@ ren panel_year year
 egen year_state = group(year fips_state_code)
 
 // ============================================================================
-// Outcome lists, used for the changes from t to t+1 below.
-//
-// NO OUTCOME IS WINSORIZED (Anya 2026-11-30, following Allcott et al., who do
-// not winsorize household outcomes; households that buy very little are
-// already left out of the panel by their rule, purchases above 5% of calorie
-// need). Until 2026-11-30 hi, hi_usda and n_trips were winsorized at the 1st
-// and 99th percentiles here. Later scripts must not winsorize these either.
-
-global outcomes_index hei_usda hei_usda_90 lhei_usda hei_syndigo lhei_syndigo ///
-	hi hi_allcott hi_usda hi_usda_allcott
-global outcomes_diet  total_cals sugar_per_1000cal sodium_per_1000cal produce whole rhi_per_1000cal ///
-	total_cals_usda sugar_per_1000cal_usda sodium_per_1000cal_usda addsugar_per_1000cal_usda ///
-	addsugar_cal_share_usda produce_usda whole_usda rhi_usda
-global outcomes_shop  spend_total spend_produce spend_high_sugar spend_high_sugar_usda spend_soda spend_cookies ///
-	spend_icecream spend_share_produce n_trips avg_spend_trip prep_time prep_time_raw
-global outcomes $outcomes_index $outcomes_diet $outcomes_shop
+// Nothing is winsorized (Anya 2026-11-30, following Allcott et al.).
 
 
 // ============================================================================
@@ -222,27 +204,25 @@ la var main_sample "Non-mover, employed at t-1, heads under 60"
 
 
 // ============================================================================
-// Changes from t to t+1 of every outcome. Defined here and nowhere else.
+// The outcome of the regressions. Defined here and nowhere else.
 //
-// f_<outcome>   = outcome at t+1 minus outcome at t, in the outcome's own units
-// z_<index>     = the index in standard deviations: minus its mean, over its SD,
-//                 both projection-weighted over non-mover household-years
-// fz_<index>    = z at t+1 minus z at t. fz_hei_usda is the outcome of the main
-//                 regression.
-// f_inc, f_iv   = the same change for income and for the instrument
+// z_hei_usda  = HEI in standard deviations: HEI minus its mean, over its SD,
+//               both projection-weighted over non-mover household-years
+// fz_hei_usda = z_hei_usda at t+1 minus at t. The outcome of the main regression.
+// The same two for the Syndigo HEI.
 
-foreach v of global outcomes {
-	gen f_`v' = F.`v' - `v'
-}
+quietly summarize hei_usda [aw = projection_factor] if movers_f == 0
+gen z_hei_usda  = (hei_usda - r(mean)) / r(sd)
+gen fz_hei_usda = F.z_hei_usda - z_hei_usda
 
-foreach v of global outcomes_index {
-	quietly summarize `v' [aw = projection_factor] if movers_f == 0
-	gen z_`v'  = (`v' - r(mean)) / r(sd)
-	gen fz_`v' = F.z_`v' - z_`v'
-}
+quietly summarize hei_syndigo [aw = projection_factor] if movers_f == 0
+gen z_hei_syndigo  = (hei_syndigo - r(mean)) / r(sd)
+gen fz_hei_syndigo = F.z_hei_syndigo - z_hei_syndigo
 
-gen f_inc = F.real_income - real_income
-gen f_iv  = F.iv_income_fips - iv_income_fips
+// change from t to t+1 of income, of the instrument and of grocery trips
+gen f_inc     = F.real_income - real_income
+gen f_iv      = F.iv_income_fips - iv_income_fips
+gen f_n_trips = F.n_trips - n_trips
 
 // Labor supply variable construction (head hours, FT/PT/NE indicators, forward
 // diffs, head-specific shocks) moved to analyze/labor_supply/1_build_labor_supply_data.do

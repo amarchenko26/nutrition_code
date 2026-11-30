@@ -36,7 +36,7 @@ plt.rcParams.update({'font.size': 15, 'axes.labelsize': 16, 'axes.titlesize': 15
 WM = idir / 'what_moves'
 ROWS = [('hei_usda', 'hi', 'Full HEI (SD)'), ('hei_usda', 'upf', 'Full HEI (SD)'), ('hei_usda', 'prep', 'Full HEI (SD)'),
         ('upf_share', 'upf', 'Ultra-processed share of calories (pct. pts)'), ('prep_time_raw', 'prep', 'Basket preparation score'),
-        ('hi_usda', 'hi', 'Simple index (SD)'), ('produce_share', 'hi', 'Produce share of calories (pct. pts)'),
+        ('produce_share', 'hi', 'Produce share of calories (pct. pts)'),
         ('sugar_per_1000cal_usda', 'hi', 'Sugar, g per 1,000 kcal'), ('cals_ae_day', 'hi', 'Calories per adult eq. per day')]
 CHEAPER = {'hi': 'healthy', 'upf': 'ultra-processed', 'prep': 'little preparation'}
 

@@ -98,7 +98,7 @@ def classify(row):
 
 def main():
     cols = ['hhid', 'year', 'male_head_employment', 'female_head_employment', 'avg_age_hh_head', 'kids', 'hh_comp', 'prep_time_raw', 'n_trips',
-            'spend_total', 'movers_f', 'projection_factor', 'real_income', 'hei_usda', 'hi_usda', 'sugar_per_1000cal_usda']
+            'spend_total', 'movers_f', 'projection_factor', 'real_income', 'hei_usda', 'sugar_per_1000cal_usda']
     df, _ = pyreadstat.read_dta(str(IN), usecols=cols)
     df['hhid'] = df['hhid'].astype('int64'); df['year'] = df['year'].astype(int)
     df = df[df['movers_f'] == 0].sort_values(['hhid', 'year']).reset_index(drop=True)
@@ -181,7 +181,7 @@ def main():
     print('households by group:', hhs['evt'].map(labels).value_counts().to_dict())
     print('movers by event x changing head (1 male, 2 female):', pd.crosstab(hhs[hhs.evt > 0]['evt'].map(labels), hhs[hhs.evt > 0]['who']).to_dict())
     print('balanced movers by event:', hhs[(hhs.evt > 0) & (hhs.balanced == 1)]['evt'].map(labels).value_counts().to_dict())
-    keep = ['hhid', 'year', 'evt', 'who', 'r', 'balanced', 'basecell', 'tenure', 'age5', 'kids', 'hh_comp', 'projection_factor', 'avg_age_hh_head', 'hei_usda', 'hi_usda',
+    keep = ['hhid', 'year', 'evt', 'who', 'r', 'balanced', 'basecell', 'tenure', 'age5', 'kids', 'hh_comp', 'projection_factor', 'avg_age_hh_head', 'hei_usda',
             'prep_time_raw', 'upf_share', 'cals_ae_day', 'produce_share', 'sugar_1000', 'n_trips', 'spend_ae', 'real_income', 'nonfood_ae', 'food_share_trip', 'price_1000', 'price_upf_1000', 'price_other_1000']
     out = df[keep].copy()
     OUT_DIR.mkdir(parents=True, exist_ok=True)

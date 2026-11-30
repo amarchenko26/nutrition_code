@@ -43,10 +43,10 @@ Conventions before 2026-11-05 (superseded where they conflict with the paragraph
   * Sample rule matches build_hi_usda_panel.py: MIN_ANNUAL_CALS on matched cals.
 
 Outputs: interim/panel_dataset/hei_usda_panel.parquet + .dta
-         (hei_usda 0-100, hei_usda_90, 13 component scores hei_c_*, lhei_usda = the uncapped linear HEI of Allcott et al.)
+         (hei_usda 0-100, hei_usda_90, 13 component scores hei_c_*)
 Usage: python build_hei_panel.py [usda | syndigo]. Since 2026-11-12 (Anya) `syndigo` builds the same panel from the Syndigo labels
          (interim/health/upc_dictionary_syndigo.parquet, added sugar from clean/syndigo/clean_syndigo_added_sugar.py)
-         -> hei_syndigo_panel.parquet + .dta with hei_syndigo, hei_syndigo_90, lhei_syndigo; the food groups come from the
+         -> hei_syndigo_panel.parquet + .dta with hei_syndigo, hei_syndigo_90; the food groups come from the
          module crosswalk in both, so the two differ in calories, sodium, added sugar, saturated fat and the fatty acids.
 """
 import sys
@@ -191,12 +191,6 @@ d['hei_usda'] = d[comp].sum(axis=1)
 d['hei_usda_90'] = d[[c for c in comp if c != 'hei_c_fattyacid']].sum(axis=1) * 100 / 90
 d['addsug_energy_share'] = asE
 d['fa_ratio'] = fa
-# Linear HEI: the primary measure of Allcott et al. (2019) ($HealthVar = lHEI_per1000Cal, GetlinearHEI.do), which they call the
-# Health Index: the same standards without the caps and without the fatty-acid ratio. Saturated fat stands in for their solid
-# fats, which labels do not report; the HEI-2015 standards for the two are the same 8 and 16 percent of energy.
-d['lhei_usda'] = (5 * tf / 0.8 + 5 * wf / 0.4 + 5 * tv / 1.1 + 5 * gb / 0.2 + 10 * wg / 1.5 + 10 * dy / 1.3 + 5 * pr / 2.5 + 5 * sp / 0.8
-                  + 10 * (4.3 - rg) / (4.3 - 1.8) + 10 * (2.0 - sod) / (2.0 - 1.1) + 10 * (26.0 - asE) / (26.0 - 6.5) + 10 * (16.0 - satE) / (16.0 - 8.0))
-
 # panelists inner-merge (mirrors the other HI builders)
 pan = pd.read_parquet(PANELISTS, columns=['household_code','panel_year','projection_factor'])
 pan = pan[pan['panel_year'].isin(YEARS)]
@@ -206,7 +200,7 @@ log("Component means:")
 log(d[comp + ['hei_usda','hei_usda_90']].mean().round(2).to_string())
 
 if SOURCE != 'usda':
-    d = d.rename(columns={'hei_usda': f'hei_{SOURCE}', 'hei_usda_90': f'hei_{SOURCE}_90', 'lhei_usda': f'lhei_{SOURCE}'})
+    d = d.rename(columns={'hei_usda': f'hei_{SOURCE}', 'hei_usda_90': f'hei_{SOURCE}_90'})
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 d.to_parquet(OUT_DIR / f'hei_{SOURCE}_panel.parquet', index=False)
 dd = d.copy()

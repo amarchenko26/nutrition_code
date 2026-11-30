@@ -22,12 +22,10 @@ import pyreadstat
 from scipy.stats import norm
 
 WM = idir / 'what_moves'
-# Indices in SD, each with its placebo (purchases t-3 to t-2 on the same income change): HEI and the linearized HEI of Allcott et al.
-# (their published Health Index), from USDA labels and from Syndigo labels (Syndigo columns added 2026-11-12, Anya; hei_usda is in
-# points and converted by to_sd, the others are standardized in build_iv_robustness.do, each by its own SD)
-INDICES = [('hei_usda', 'HEI (SD)', 'USDA labels'), ('hei_syn_sd', 'HEI (SD)', 'Syndigo labels'),
-           ('lhei_sd', 'Linearized HEI, Allcott et al. (SD)', 'USDA labels'), ('lhei_syn_sd', 'Linearized HEI, Allcott et al. (SD)', 'Syndigo labels')]
-PLACEBO_LHEI_USDA = True     # Anya asked for the placebos of the Syndigo indices; this gives the USDA linearized HEI one as well
+# HEI in SD from USDA labels and from Syndigo labels, each with its placebo (purchases t-3 to t-2 on the same income change).
+# hei_usda is in points and converted by to_sd; the Syndigo HEI is standardized in build_iv_robustness.do by its own SD.
+# The linearized HEI columns were deleted on 2026-11-30 (Anya: only HEI USDA and HEI Syndigo are reported).
+INDICES = [('hei_usda', 'HEI (SD)', 'USDA labels'), ('hei_syn_sd', 'HEI (SD)', 'Syndigo labels')]
 OTHER = [('upf_share', 2), ('produce_share', 2), ('cals_ae_day', 1)]
 OUTS = [(o, 3) for o, _, _ in INDICES] + OTHER
 # outcomes built for households that change county as well (the others come from analyze/movers/1_, which holds non-movers only)
@@ -93,7 +91,7 @@ def main():
             return ('no first stage' if window == 'main' else ''), ''
         return est(x, dec)
 
-    cols = [(o, w) for o, _, _ in INDICES for w in ('main', 'before') if PLACEBO_LHEI_USDA or (o, w) != ('lhei_sd', 'before')]
+    cols = [(o, w) for o, _, _ in INDICES for w in ('main', 'before')]
     ncol = 1 + len(cols) + len(OTHER) + 2
     # header: index (two columns per label source and window), label source, estimate or placebo; the other outcomes on three lines
     grp, src = [], []

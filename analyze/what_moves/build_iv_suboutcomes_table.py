@@ -30,8 +30,6 @@ def iv_table():
     a, b = a[a['window'] == 'main'].set_index('outcome'), b[b['window'] == 'main'].set_index('outcome')
     x = a.loc['hei_usda']
     print(f"HEI, all households: {x['b'] / x['sd_z']:.4f} ({x['se'] / x['sd_z']:.4f}) SD per $10k, {x['b']:.3f} ({x['se']:.3f}) points, F {x['f']:.0f}, N {int(x['n']):,}, SD {x['sd_z']:.3f}")
-    x = a.loc['lhei_usda']
-    print(f"Linear HEI, all households: {x['b'] / x['sd_z']:.4f} ({x['se'] / x['sd_z']:.4f}) SD per $10k, {x['b']:.3f} ({x['se']:.3f}) points, F {x['f']:.0f}, N {int(x['n']):,}, SD {x['sd_z']:.3f}")
     cols = [(a, 'sugar_1000', 'Sugar', r'(g per 1,000 kcal)', 1), (a, 'sodium_1000', 'Sodium', r'(mg per 1,000 kcal)', 0), (a, 'upf_share', 'Ultra-processed', r'(\% of calories)', 1),
             (a, 'produce_share', 'Produce', r'(\% of calories)', 1), (a, 'produce_spend_share', 'Produce', r'(\% of spending)', 1), (a, 'soda_spend_share', 'Soda', r'(\% of spending)', 1),
             (a, 'whole_share', 'Whole-grain', r'(\% of bread)', 1), (a, 'cals_ae_day', 'Calories', r'(per adult eq.)', 0), (b, 'cals_ae_day', 'Calories, same size', r'(per adult eq.)', 0)]

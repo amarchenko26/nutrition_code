@@ -29,9 +29,8 @@
 // `do build_iv_robustness.do age` (2026-11-10): the main row on heads' average age below 65, 62, 60 or 55 at t+1, printed only;
 // `do build_iv_robustness.do <outcome> age60` replaces only the age60 rows (heads' average age under 60 at t+1), and
 // `do build_iv_robustness.do <outcome> age60_sizet` only the age60_sizet rows (the same, and the same size at t-1 and t; Anya
-// 2026-11-12, Panel A of Table 9). `do build_iv_robustness.do lhei_sd` runs the linearized HEI of Allcott et al. (their published
-// Health Index, lhei_usda of build_hei_panel.py) in SD, standardized like HEI (Table 9). `do build_iv_robustness.do hei_syn_sd` and
-// `lhei_syn_sd` (2026-11-12) run HEI and the linearized HEI from Syndigo labels (hei_syndigo_panel.dta), each in SD of its own.
+// 2026-11-12, Panel A of Table 9). `do build_iv_robustness.do hei_syn_sd` (2026-11-12) runs HEI from Syndigo labels
+// (hei_syndigo_panel.dta), in SD of its own. The linearized HEI (lhei_sd, lhei_syn_sd) was deleted on 2026-11-30.
 // `do build_iv_robustness.do <outcome> partfix` (2026-11-13) replaces only the sizefix, occfix and educfix rows and prints the first
 // stages of the three instruments and of the main one.
 // `do build_iv_robustness.do <outcome> acs` (2026-11-13) replaces only the acs rows, and prints them clustered on county too.
@@ -67,8 +66,7 @@ merge 1:1 household_code panel_year using "$idir/panel_dataset/iv_income_acs.dta
 merge 1:1 household_code panel_year using "$idir/panel_dataset/iv_part_fixed.dta", keepusing(d_iv_sizefix d_iv_occfix d_iv_educfix) keep(master match) nogen
 merge 1:1 household_code panel_year using "$idir/panel_dataset/iv_predicted.dta", keepusing(d_iv_pred) keep(master match) nogen
 merge 1:1 household_code panel_year using "$idir/panel_dataset/iv_income_baseline_occ.dta", keepusing(iv_income_baseline_fips) keep(master match) nogen
-merge 1:1 household_code panel_year using "$idir/panel_dataset/hei_usda_panel.dta", keepusing(lhei_usda) keep(master match) nogen
-merge 1:1 household_code panel_year using "$idir/panel_dataset/hei_syndigo_panel.dta", keepusing(hei_syndigo lhei_syndigo) keep(master match) nogen
+merge 1:1 household_code panel_year using "$idir/panel_dataset/hei_syndigo_panel.dta", keepusing(hei_syndigo) keep(master match) nogen
 ren household_code hhid
 ren panel_year year
 gen occ_src = male_head_occupation
@@ -108,15 +106,9 @@ gen byte stayer = stype == 1 if !missing(stype)
 gen byte into_ne = occ_bin == 4 & L.occ_bin != 4 if !missing(occ_bin, L.occ_bin)
 gen byte same_size = hh_size == L.hh_size & hh_size == F.hh_size if !missing(hh_size, L.hh_size, F.hh_size)
 gen byte same_size_t = hh_size == L.hh_size if !missing(hh_size, L.hh_size)
-// linearized HEI in SD, standardized like HEI (utils/hei_units.py: projection-weighted, geographic non-movers, all years)
-quietly sum lhei_usda [aw = projection_factor] if movers_f == 0
-gen double lhei_sd = lhei_usda / r(sd)
-// HEI and the linearized HEI from Syndigo labels (build_hei_panel.py syndigo), each in SD of its own, standardized the same way
-// (Table 9, Anya 2026-11-12)
-foreach s in hei lhei {
-	quietly sum `s'_syndigo [aw = projection_factor] if movers_f == 0
-	gen double `s'_syn_sd = `s'_syndigo / r(sd)
-}
+// HEI from Syndigo labels (build_hei_panel.py syndigo), in SD of its own (projection-weighted, geographic non-movers, all years)
+quietly sum hei_syndigo [aw = projection_factor] if movers_f == 0
+gen double hei_syn_sd = hei_syndigo / r(sd)
 cap drop inc_q baseline_income
 bysort hhid (year): gen baseline_income = real_income[1]
 xtile inc_q = baseline_income [aw = projection_factor] if movers_f == 0, nquantiles(4)

@@ -92,7 +92,6 @@ panels = [
     ('sugar_per_1000cal', 'Sugars (g per 1,000 Cal)', ' ',       'fig1a_sugars'),
     ('whole',             'Share bread calories from whole grains',          ' ', 'fig1b_whole_grains'),
     ('produce',           'Calorie share from fruit+veg', ' ',      'fig1c_produce'),
-    ('hi_allcott',        'Nutrition (std. dev.)',    ' ', 'fig1d_health_index'),
 ]
 for var, ylabel, title, fname in panels:
     log(f"  Plotting {var}...")

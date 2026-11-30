@@ -10,5 +10,4 @@ for c in value_cols:
     df[c] = df[c].astype('float64')
 out = D / 'hi_usda_panel.dta'
 df.to_stata(out, write_index=False, version=118)
-print(f"wrote {out}  ({len(df):,} rows, {df['hi_usda'].notna().sum():,} non-missing hi_usda)")
-print(df[['hi_usda','hi_usda_allcott']].describe().round(4).to_string())
+print(f"wrote {out}  ({len(df):,} rows)")

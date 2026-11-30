@@ -6,9 +6,6 @@ Run this once (or when data changes). Outputs:
 Columns in output:
   household_code, panel_year
   total_cals
-  rHI_per_1000cal      -- raw (un-normalized) Health Index per 1000 cal
-  hi                   -- normalized HI (pooled mean/sd, no year-residualization)
-  hi_allcott           -- normalized HI (Allcott-style: pooled mean, year-demeaned sd)
   sugar_per_1000cal, produce, whole   -- for Figure 1 panels
   projection_factor, real_income, hh_real_income_avg, avg_age_hh_head, household_size
   zip_code             -- if present in panelists file
@@ -219,21 +216,9 @@ for year in YEARS:
     purch['is_bread'] = _is_bread_module
     purch['is_whole'] = _is_bread_module & _whole_desc
 
-    is_fv = purch['is_fruit'] | purch['is_veg']
-    purch['hi_per_100g'] = np.where(
-        is_fv,
-        purch['is_fruit'].astype(float) * 100/320 + purch['is_veg'].astype(float) * 100/390,
-        purch['fiber_per_100g'].fillna(0) / 29.5
-        - purch['sugar_per_100g'].fillna(0) / 32.8
-        - purch['satfat_per_100g'].fillna(0) / 17.2
-        - purch['sodium_per_100g'].fillna(0) / 2.3
-        - purch['chol_per_100g'].fillna(0) / 0.3
-    )
-    purch['hi_per_1000cal']   = purch['hi_per_100g'] / purch['cal_per_100g'] * 1000
     purch['sugar_per_1000cal'] = purch['sugar_per_100g'] / purch['cal_per_100g'] * 1000
     purch['sodium_per_1000cal'] = purch['sodium_per_100g'] / purch['cal_per_100g'] * 1000
 
-    purch['wt_hi']    = purch['hi_per_1000cal']    * purch['cals_per_row']
     purch['wt_sugar'] = purch['sugar_per_1000cal'] * purch['cals_per_row']
     purch['wt_sodium'] = purch['sodium_per_1000cal'] * purch['cals_per_row']
     purch['fruit_cals'] = purch['cals_per_row'] * purch['is_fruit'].astype(float)
@@ -243,7 +228,6 @@ for year in YEARS:
 
     agg = purch.groupby('household_code').agg(
         total_cals  = ('cals_per_row', 'sum'),
-        sum_wt_hi   = ('wt_hi',    'sum'),
         sum_wt_sugar= ('wt_sugar', 'sum'),
         sum_wt_sodium= ('wt_sodium', 'sum'),
         fruit_cals  = ('fruit_cals',  'sum'),
@@ -252,14 +236,13 @@ for year in YEARS:
         whole_cals  = ('whole_cals',  'sum'),
     ).reset_index()
     agg['panel_year']        = year
-    agg['rHI_per_1000cal']   = agg['sum_wt_hi']    / agg['total_cals']
     agg['sugar_per_1000cal'] = agg['sum_wt_sugar']  / agg['total_cals']
     agg['sodium_per_1000cal'] = agg['sum_wt_sodium'] / agg['total_cals']
     agg['produce'] = (agg['fruit_cals'] + agg['veg_cals']) / agg['total_cals']
     agg['whole']   = agg['whole_cals'] / agg['bread_cals'].replace(0, np.nan)
 
     hh_year_list.append(agg[['household_code', 'panel_year', 'total_cals',
-                               'rHI_per_1000cal', 'sugar_per_1000cal', 'sodium_per_1000cal', 'produce', 'whole']])
+                               'sugar_per_1000cal', 'sodium_per_1000cal', 'produce', 'whole']])
     log(f"    matched {n_matched/n_total*100:.0f}%, {len(agg):,} HHs")
     del purch, agg
     gc.collect()
@@ -277,31 +260,6 @@ _keep = in_sample(hhy['total_cals'], hhy['ae_total'].fillna(hhy['household_size'
 log(f"  below 5% of calorie need: {(~_keep).sum():,} of {len(hhy):,} HH-years dropped")
 hhy = hhy[_keep].drop(columns='ae_total')
 log(f"  {len(hhy):,} HH-year obs, {hhy['household_code'].nunique():,} HHs")
-
-# ============================================================
-# NORMALIZE HEALTH INDEX (two versions)
-# ============================================================
-log("Normalizing Health Index...")
-mask = hhy['rHI_per_1000cal'].notna()
-w = hhy.loc[mask, 'projection_factor'].values
-y = hhy.loc[mask, 'rHI_per_1000cal'].values
-wmean = np.average(y, weights=w)
-
-# hi: pooled mean and pooled SD (no year-residualization)
-wsd = np.sqrt(np.average((y - wmean) ** 2, weights=w))
-hhy['hi'] = (hhy['rHI_per_1000cal'] - wmean) / wsd
-log(f"  hi (pooled):      mean(raw)={wmean:.4f}, sd={wsd:.4f}")
-
-# hi_allcott: pooled mean, but SD from year-demeaned residuals (Allcott-style)
-yr_means = hhy[mask].groupby('panel_year').apply(
-    lambda g: np.average(g['rHI_per_1000cal'], weights=g['projection_factor']))
-resid = hhy['rHI_per_1000cal'] - hhy['panel_year'].map(yr_means)
-r_valid = resid.notna()
-wsd_a = np.sqrt(np.average(
-    (resid[r_valid] - np.average(resid[r_valid], weights=hhy.loc[r_valid, 'projection_factor']))**2,
-    weights=hhy.loc[r_valid, 'projection_factor'].values))
-hhy['hi_allcott'] = (hhy['rHI_per_1000cal'] - wmean) / wsd_a
-log(f"  hi_allcott (year-demeaned sd): sd(resid)={wsd_a:.4f}")
 
 # ============================================================
 # SAVE

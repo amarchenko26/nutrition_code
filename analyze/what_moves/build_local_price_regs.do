@@ -46,13 +46,13 @@ file open fh using "$OUTCSV", write replace text
 file write fh "index,outcome,price,spec,b,se,N,n_units,fs_F,fs_b,fs_se" _n
 file close fh
 
-local pairs "hei_usda:hi hei_usda:upf hei_usda:prep upf_share:upf prep_time_raw:prep hi_usda:hi produce_share:hi sugar_per_1000cal_usda:hi cals_ae_day:hi"
-local ys "hei_usda hi_usda produce_share sugar_per_1000cal_usda cals_ae_day upf_share prep_time_raw"
+local pairs "hei_usda:hi hei_usda:upf hei_usda:prep upf_share:upf prep_time_raw:prep produce_share:hi sugar_per_1000cal_usda:hi cals_ae_day:hi"
+local ys "hei_usda produce_share sugar_per_1000cal_usda cals_ae_day upf_share prep_time_raw"
 local prices "hi upf prep"
 local FE "hhid year age5 kids hh_comp"
 
 // ---------------------------------------------------------------- household panel
-use hhid year fips zip_code hi_usda sugar_per_1000cal_usda prep_time_raw projection_factor kids hh_comp avg_age_hh_head fips_state_code movers_f real_income hh_avg_yrsofschool ///
+use hhid year fips zip_code sugar_per_1000cal_usda prep_time_raw projection_factor kids hh_comp avg_age_hh_head fips_state_code movers_f real_income hh_avg_yrsofschool ///
 	using "$gdir/labor_supply_reg_data.dta", clear
 keep if movers_f == 0
 if "`test'" == "test" keep if mod(hhid, 50) == 0
