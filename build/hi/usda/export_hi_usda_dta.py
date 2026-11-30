@@ -1,4 +1,4 @@
-"""Export the USDA HI panel to Stata .dta for merging into build_hi.do."""
+"""Export the USDA HI panel to Stata .dta for merging into analyze/hi/build_final_reg_data.do."""
 import pandas as pd
 from pathlib import Path
 D = Path('/Users/anyamarchenko/CEGA Dropbox/Anya Marchenko/nielsen_data/interim/panel_dataset')

@@ -1,7 +1,7 @@
 // ============================================================================
 // Assemble the labor-supply regression panel.
 //
-// Loads final_reg_data (assembled by analyze/hi/syndigo/build_hi.do), adds the
+// Loads final_reg_data (assembled by analyze/hi/build_final_reg_data.do), adds the
 // raw head hour-bin codes + female head occupation from the panelist file and
 // the head-specific income IVs (build/iv/build_iv_by_head.py), constructs
 // per-head labor supply outcomes and shock variables, and saves
@@ -28,7 +28,7 @@ ren hhid household_code
 ren year panel_year
 
 // Refresh the household-cell IVs: final_reg_data carries the vintage from its
-// last build_hi.do run, and the occupation bins were corrected 2026-09-10
+// last build_final_reg_data.do run, and the occupation bins were corrected 2026-09-10
 // (codes 7/10/11; build_iv.py). update replace overwrites the stale values.
 merge 1:1 household_code panel_year using "$data/interim/panel_dataset/iv_income.dta", ///
 	keepusing(iv_income_fips iv_income_zip) ///
@@ -81,7 +81,7 @@ xtset hhid year
 // Real EARNED income: household_income_midpoint_earned (the t+2 file's
 // report = income actually earned in year t, per Kilts Note 3), deflated by
 // the EARNINGS year's CPI to 2013$ and scaled to $10k -- the same base and
-// scale as real_income (build_hi_panel.py deflates, build_hi.do divides by
+// scale as real_income (build_hi_panel.py deflates, build_final_reg_data.do divides by
 // 10), so coefficients stay per-$10k comparable.
 // ============================================================================
 
@@ -116,7 +116,7 @@ foreach h in male female {
 }
 
 // FT/PT/NE indicators per head — missing (not 0) when the head doesn't exist
-// (moved here from analyze/hi/syndigo/build_hi.do)
+// (moved here from analyze/hi/build_final_reg_data.do)
 foreach h in male female {
 	cap drop `h'_ft `h'_pt `h'_ne
 	gen byte `h'_ft = (`h'_head_status == "FT") if `h'_head_status != ""
@@ -127,7 +127,7 @@ foreach h in male female {
 	label var `h'_ne "`h' head not employed for pay"
 }
 
-// Labels for the extensive-margin / recovery vars (moved from build_hi.do)
+// Labels for the extensive-margin / recovery vars (moved from the old build_hi.do)
 label var n_head_earners             "Employed heads (0-2)"
 label var n_earners_total            "Employed adults incl. recovered partner"
 label var hh_total_workhours         "Summed head work hours (absent head = 0)"

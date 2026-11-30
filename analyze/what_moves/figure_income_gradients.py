@@ -1,6 +1,6 @@
 """The income-nutrition gradients of fig1a-d with the normal controls, then holding education fixed (2026-11-06, for 0_main.tex).
 
-Sample and normal controls as analyze/hi/usda/replicate_figure1_usda.py: household-years 2004-2020, income trimmed at the 1st and 99th
+Sample and normal controls as analyze/hi/figures/replicate_figure1_usda.py: household-years 2004-2020, income trimmed at the 1st and 99th
 percentiles, age-bin, year and household-size controls, projection weights. Outcomes: sugar, whole-grain share of bread calories and
 fruit and vegetable share of calories (USDA labels), HEI in standard deviations.
 

@@ -4,13 +4,13 @@
 // Households whose (male-preferred) occupation is "not employed" receive their
 // shock from the household income of other not-employed households — hard to
 // interpret as a labor demand shock. This re-runs the paper's main
-// forward-difference IV (m7 spec in analyze/hi/syndigo/build_hi.do) on:
+// forward-difference IV (m7 spec in analyze/hi/build_deck_exhibits.do) on:
 //   (1) all households        (baseline, for comparison)
 //   (2) employed cells only   (occupation not 10/12 at t and t-1)
 //   (3) employed + occupation-stable (same occupation code at t and t-1)
 // for three outcomes: simple index (Syndigo), simple index (USDA), full HEI
 // (USDA). Outcomes z-scored on the estimation sample so coefficients are
-// comparable (SD per $10k), as in analyze/hi/full_hei/build_hei_note_results.do.
+// comparable (SD per $10k), as in analyze/hi/build_deck_exhibits.do.
 //
 // Output: tabs/labor_supply/hi_employed_sample.tex
 // ============================================================================

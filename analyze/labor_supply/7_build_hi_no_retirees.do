@@ -85,7 +85,7 @@ esttab hi_all hi_nr hi_u65 hi_usda_all hi_usda_nr hi_usda_u65 ///
 	stats(fs_F N, fmt(%9.0fc %9.0fc))
 
 // ============================================================================
-// Pre-trend placebo (m8 in analyze/hi/syndigo/build_hi.do): past change in
+// Pre-trend placebo (m8 in analyze/hi/build_deck_exhibits.do): past change in
 // the outcome on the FUTURE income change, instrumented with the future
 // shock — expect zero. Same three samples, z-scored outcomes.
 // ============================================================================

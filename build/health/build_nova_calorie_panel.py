@@ -18,7 +18,7 @@ Per household-year: grams_all; cals_matched (tier-1 rows); cals_all (all tiers);
 cals_tier3, cals_tier4; cals_nova1..4 (all rows); cals_ownnova1..4 (rows with their own ingredient list); cals_nova_none;
 produce_cals_matched, produce_cals_all; spend_all, spend_matched, spend_nova1..4;
 ae_total = USDA Dietary Guidelines calorie need of each member (moderately active, age x
-sex) / 2,000, summed over the roster (as in analyze/hi/usda/figure_calories_by_income.py),
+sex) / 2,000, summed over the roster (as in analyze/hi/figures/figure_calories_by_income.py),
 with ae_complete = 1 when the roster count equals household_size.
 Output: interim/health/nova_calorie_panel.parquet
 """

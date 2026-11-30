@@ -2,7 +2,7 @@
 // Baseline-income quartile coefplots: no-retirees versions + metabolic disease.
 //
 // Mirrors the baseline_inc_usda/baseline_inc_hei figures (forward-diff IV by
-// baseline-income quartile, build_usda_exhibits.do block B) on the
+// baseline-income quartile, build_deck_exhibits.do block B) on the
 // labor-supply data, with retirees dropped as in 7_build_hi_no_retirees.do
 // (not-employed shock cell AND avg head age >= 62, at t or t-1). Also makes
 // the same figure for any metabolic disease (full sample, in percentage

@@ -1,7 +1,7 @@
 // ============================================================================
 // Labor supply responses to income shocks.
 //
-// A. Household-level 2SLS (moved from analyze/hi/syndigo/build_hi.do):
+// A. Household-level 2SLS (moved from analyze/hi/build_final_reg_data.do):
 //    forward diff of HH labor supply on instrumented income change.
 // B. Head-specific shocks (reduced form), couples: does the male head's own
 //    shock move his labor supply, and his wife's? And vice versa.
@@ -27,7 +27,7 @@ use "$data/final/labor_supply_reg_data.dta", clear
 xtset hhid year
 
 // ============================================================================
-// A. Household-level income effect on labor supply (2SLS, moved from build_hi.do)
+// A. Household-level income effect on labor supply (2SLS, moved from the old build_hi.do)
 // ============================================================================
 
 eststo clear
