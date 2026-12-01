@@ -4,9 +4,10 @@ set graphics on
 
 use "$gdir/final_reg_data.dta", replace
 
-// shares of calories from ultra-processed foods and from produce (%), for the mechanisms table
+// shares of calories from ultra-processed foods and from produce (%) and calories per adult
+// equivalent per day, for the mechanisms table
 // (the same variables as in the paper's table of the parts of the diet)
-merge 1:1 hhid year using "$idir/movers/occupation_movers_panel.dta", keepusing(upf_share produce_share) keep(master match)
+merge 1:1 hhid year using "$idir/movers/occupation_movers_panel.dta", keepusing(upf_share produce_share cals_ae_day) keep(master match)
 drop _merge
 
 // shopping outcomes (build/expenditure/build_shopping_panel.py) and time-intensity outcomes
@@ -14,6 +15,9 @@ drop _merge
 ren hhid household_code
 ren year panel_year
 merge 1:1 household_code panel_year using "$idir/panel_dataset/shopping_hh_year.dta", keep(master match)
+drop _merge
+// the 13 component scores of the HEI, USDA labels (build/hi/full_hei/build_hei_panel.py)
+merge 1:1 household_code panel_year using "$idir/panel_dataset/hei_usda_panel.dta", keepusing(hei_c_*) keep(master match)
 drop _merge
 merge 1:1 household_code panel_year using "$idir/panel_dataset/panel_prep_time.dta", ///
 	keepusing(sh_open sh_little sh_cook sh_rte sh_open_rte sh_scratch ing_per_trip prep_min_1000kcal) keep(master match)
@@ -305,22 +309,34 @@ foreach var in `spend_vars' {
 }
 
 // ---- the mechanisms table of the deck (Anya 2026-12-01)
-// Shopping behavior: food spending per month and shopping trips per month,
-// households of the same size at t-1, t and t+1.
-// Nutrition components: calories per month (same-size households), sugar
-// density, share of calories from ultra-processed foods, share from produce.
+// Shopping behavior: food spending, produce spending and shopping trips per
+// month, households of the same size at t-1, t and t+1 (household totals).
+// Nutrition components, all households of the main sample: calories per adult
+// equivalent per day, sugar density, added sugar and dairy (from the HEI),
+// share of calories from ultra-processed foods and from produce.
 // "Mean outcome" is the mean of the outcome itself in the regression sample.
 
 // changes from t to t+1
 gen f_spend_month = F.spend_month - spend_month
 
+gen produce_month = spend_produce / 12
+gen f_produce_month = F.produce_month - produce_month
+
 gen trips_month = trips_week * 52 / 12
 gen f_trips_month = F.trips_month - trips_month
 
-gen cals_month = total_cals / 12
-gen f_cals_month = F.cals_month - cals_month
+gen f_cals_ae_day = F.cals_ae_day - cals_ae_day
 
 cap gen f_sugar_per_1000cal = F.sugar_per_1000cal - sugar_per_1000cal
+
+// added sugar on a 0-10 scale that RISES with added sugar: 10 minus the HEI added-sugar score
+// (0 = 6.5% of calories or less from added sugar, 10 = 26% or more)
+gen addsugar_scale = 10 - hei_c_addsugar
+gen f_addsugar_scale = F.addsugar_scale - addsugar_scale
+
+// dairy score of the HEI (0-10, 10 = 1.3 cups of dairy or more per 1,000 kcal)
+gen f_dairy = F.hei_c_dairy - hei_c_dairy
+
 gen f_upf_share = F.upf_share - upf_share
 gen f_produce_share = F.produce_share - produce_share
 
@@ -331,6 +347,13 @@ eststo t_spend_month: ivreghdfe f_spend_month (D.real_income=D.iv_income_fips) /
 quietly summarize spend_month [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean): t_spend_month
 
+// produce spending per month (dollars), households of the same size
+eststo t_produce_month: ivreghdfe f_produce_month (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1 & same_size == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize produce_month [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): t_produce_month
+
 // shopping trips per month, households of the same size
 eststo t_trips_month: ivreghdfe f_trips_month (D.real_income=D.iv_income_fips) ///
 	[pw = projection_factor] if main_sample == 1 & same_size == 1, ///
@@ -338,12 +361,12 @@ eststo t_trips_month: ivreghdfe f_trips_month (D.real_income=D.iv_income_fips) /
 quietly summarize trips_month [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean): t_trips_month
 
-// calories per month, households of the same size
-eststo t_cals_month: ivreghdfe f_cals_month (D.real_income=D.iv_income_fips) ///
-	[pw = projection_factor] if main_sample == 1 & same_size == 1, ///
+// calories per adult equivalent per day
+eststo t_cals_ae_day: ivreghdfe f_cals_ae_day (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
 	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
-quietly summarize cals_month [aw = projection_factor] if e(sample)
-estadd scalar mean_y = r(mean): t_cals_month
+quietly summarize cals_ae_day [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): t_cals_ae_day
 
 // sugar density (grams of sugar per 1,000 kcal)
 eststo t_sugar: ivreghdfe f_sugar_per_1000cal (D.real_income=D.iv_income_fips) ///
@@ -351,6 +374,20 @@ eststo t_sugar: ivreghdfe f_sugar_per_1000cal (D.real_income=D.iv_income_fips) /
 	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 quietly summarize sugar_per_1000cal [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean): t_sugar
+
+// added sugar (0-10, higher = more added sugar)
+eststo t_addsugar: ivreghdfe f_addsugar_scale (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize addsugar_scale [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): t_addsugar
+
+// dairy (HEI score, 0-10)
+eststo t_dairy: ivreghdfe f_dairy (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_dairy [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): t_dairy
 
 // ultra-processed share of calories (%)
 eststo t_upf_share: ivreghdfe f_upf_share (D.real_income=D.iv_income_fips) ///
@@ -366,20 +403,142 @@ eststo t_produce_share: ivreghdfe f_produce_share (D.real_income=D.iv_income_fip
 quietly summarize produce_share [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean): t_produce_share
 
-// %9.3g: three significant digits, so calories print as whole numbers
-esttab t_spend_month t_trips_month t_cals_month t_sugar t_upf_share t_produce_share ///
+// %9.3g: three significant digits
+esttab t_spend_month t_produce_month t_trips_month t_cals_ae_day t_sugar t_addsugar t_dairy t_upf_share t_produce_share ///
     using "$tdir/expenditure.tex", replace ///
     keep(D.real_income) varlabels(D.real_income " ") ///
     b(%9.3g) se(%9.3g) ///
     star(* 0.10 ** 0.05 *** 0.01) ///
-	mlabels("Food spending (dollars per month)" "Shopping trips (per month)" "Calories (per month)" "Sugar density" "Ultra-processed share" "Produce share") ///
-    mgroups("Shopping behavior" "Nutrition Components", pattern(1 0 1 0 0 0) ///
+	mlabels("Food spending (dollars per month)" "Produce spending (dollars per month)" "Shopping trips (per month)" "Calories (per adult eq. per day)" "Sugar density" "Added sugar (0-10)" "Dairy (0-10)" "Ultra-processed share" "Produce share") ///
+    mgroups("Shopping behavior" "Nutrition Components", pattern(1 0 0 1 0 0 0 0 0) ///
         prefix(\multicolumn{@span}{c}{) suffix(}) ///
         span erepeat(\cmidrule(lr){@span})) ///
     collabels(none) ///
     booktabs ///
     stats(mean_y N, fmt(%9.4g %9.0fc) labels("Mean outcome" "N")) ///
     nonotes
+
+
+// ---- the 13 components of the HEI: tabs/hei_components.tex (a slide of the deck)
+// Each column is the main regression with the change from t to t+1 in one
+// component score as the outcome. The 13 scores add up to the HEI (0-100), so
+// the 13 estimates add up to the main estimate in points.
+// Adequacy components: a higher score means more of the food.
+// Moderation components: a higher score means LESS of it.
+eststo clear
+
+// total fruit (0-5)
+eststo h_totfruit: ivreghdfe FD.hei_c_totfruit (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_totfruit [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_totfruit
+
+// whole fruit (0-5)
+eststo h_wholfruit: ivreghdfe FD.hei_c_wholfruit (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_wholfruit [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_wholfruit
+
+// total vegetables (0-5)
+eststo h_totveg: ivreghdfe FD.hei_c_totveg (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_totveg [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_totveg
+
+// greens and beans (0-5)
+eststo h_greensbeans: ivreghdfe FD.hei_c_greensbeans (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_greensbeans [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_greensbeans
+
+// whole grains (0-10)
+eststo h_wholegrain: ivreghdfe FD.hei_c_wholegrain (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_wholegrain [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_wholegrain
+
+// dairy (0-10)
+eststo h_dairy: ivreghdfe FD.hei_c_dairy (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_dairy [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_dairy
+
+// total protein foods (0-5)
+eststo h_totprot: ivreghdfe FD.hei_c_totprot (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_totprot [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_totprot
+
+// seafood and plant proteins (0-5)
+eststo h_seaplant: ivreghdfe FD.hei_c_seaplant (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_seaplant [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_seaplant
+
+// fatty acids (0-10)
+eststo h_fattyacid: ivreghdfe FD.hei_c_fattyacid (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_fattyacid [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_fattyacid
+
+// refined grains (0-10, higher = less)
+eststo h_refgrain: ivreghdfe FD.hei_c_refgrain (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_refgrain [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_refgrain
+
+// sodium (0-10, higher = less)
+eststo h_sodium: ivreghdfe FD.hei_c_sodium (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_sodium [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_sodium
+
+// added sugars (0-10, higher = less)
+eststo h_addsugar: ivreghdfe FD.hei_c_addsugar (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_addsugar [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_addsugar
+
+// saturated fats (0-10, higher = less)
+eststo h_satfat: ivreghdfe FD.hei_c_satfat (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize hei_c_satfat [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): h_satfat
+
+esttab h_totfruit h_wholfruit h_totveg h_greensbeans h_wholegrain h_dairy h_totprot h_seaplant h_fattyacid ///
+	using "$tdir/hei_components.tex", replace fragment booktabs ///
+	keep(D.real_income) varlabels(D.real_income "Estimate") ///
+	b(3) se(3) star(* 0.10 ** 0.05 *** 0.01) ///
+	mgroups("Total" "Whole" "Total" "Greens and" "Whole" "Dairy" "Total" "Seafood and" "Fatty", pattern(1 1 1 1 1 1 1 1 1)) ///
+	mlabels("fruit" "fruit" "vegetables" "beans" "grains" " " "protein" "plant protein" "acids") ///
+	collabels(none) nonumbers ///
+	stats(mean_y, fmt(%9.2f) labels("Mean score")) ///
+	prehead("{" "\def\sym#1{\ifmmode^{#1}\else\(^{#1}\)\fi}" "\begin{tabular}{@{}l@{}}" "\textit{A. Adequacy components (a higher score = more of the food)} \tabularnewline" "\begin{tabular}{l*{9}{c}}" "\toprule") ///
+	posthead("\midrule") prefoot("\midrule") postfoot("\bottomrule" "\end{tabular} \tabularnewline[8pt]")
+
+esttab h_refgrain h_sodium h_addsugar h_satfat ///
+	using "$tdir/hei_components.tex", append fragment booktabs ///
+	keep(D.real_income) varlabels(D.real_income "Estimate") ///
+	b(3) se(3) star(* 0.10 ** 0.05 *** 0.01) ///
+	mgroups("Refined" "Sodium" "Added" "Saturated", pattern(1 1 1 1)) ///
+	mlabels("grains" " " "sugars" "fats") ///
+	collabels(none) nonumbers ///
+	stats(mean_y N, fmt(%9.2f %9.0fc) labels("Mean score" "Household-years")) ///
+	prehead("\textit{B. Moderation components (a higher score = LESS of it)} \tabularnewline" "\begin{tabular}{l*{4}{c}}" "\toprule") ///
+	posthead("\midrule") prefoot("\midrule") postfoot("\bottomrule" "\end{tabular}" "\end{tabular}" "}")
 
 	
 ************* Health vars
