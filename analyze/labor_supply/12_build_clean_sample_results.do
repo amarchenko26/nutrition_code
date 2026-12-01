@@ -165,19 +165,20 @@ forvalues j = 1/3 {
 	estadd scalar mean_y = r(mean)
 }
 
-esttab ls_1 ls_2 ls_3 ///
+// column order (Anya 2026-12-01): hours of households with an employed head, share of heads employed, average weekly hours
+esttab ls_2 ls_3 ls_1 ///
 	using "$overleaf/tabs/labor_supply/labor_supply_clean.tex", ///
 	replace booktabs ///
 	b(3) se(3) star(* 0.10 ** 0.05 *** 0.01) ///
 	keep(D.real_income) varlabels(D.real_income "$\Delta$ Income (\\$10k)") ///
-	mtitles("Avg weekly hours" "Hours $|$ employed" "Share heads employed") ///
+	mtitles("Hours $|$ employed" "Share heads employed" "Avg weekly hours") ///
 	collabels(none) ///
 	stats(mean_y fs_F N, fmt(%9.2fc %9.0fc %9.0fc) labels("Mean outcome" "First-stage F" "N")) ///
 	nonotes
 
-esttab ls_1 ls_2 ls_3, ///
+esttab ls_2 ls_3 ls_1, ///
 	keep(D.real_income) b(4) se(4) star(* 0.10 ** 0.05 *** 0.01) ///
-	mtitles("Hours" "Hrs|emp" "Employed") ///
+	mtitles("Hrs|emp" "Employed" "Hours") ///
 	stats(mean_y fs_F N, fmt(%9.2fc %9.0fc %9.0fc))
 
 // ============================================================================
