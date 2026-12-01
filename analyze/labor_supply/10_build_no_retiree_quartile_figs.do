@@ -13,9 +13,8 @@
 //   labor_supply/baseline_inc_usda_no_retirees.png
 //   labor_supply/baseline_inc_hei_no_retirees.png
 //   labor_supply/baseline_inc_metabolic.png
-//   health/metabolic_change_by_income_quartile.png  (descriptive 2011->2019
-//     change in prevalence by baseline-income quartile -- the IV coefplot above
-//     is too noisy to be informative, so the deck uses this descriptive twin)
+//   (figs/health/metabolic_change_by_income_quartile.png is written by
+//    analyze/hi/build_deck_exhibits.do since 2026-12-01)
 // ============================================================================
 
 clear all
@@ -117,32 +116,3 @@ graph export "$figs/labor_supply/baseline_inc_metabolic.png", replace width(1700
 // Descriptive: prevalence by quartile, first vs last ailment year
 table inc_q year if inlist(year, 2011, 2019) [aw = projection_factor], ///
 	statistic(mean any_metabolic_disease) nototals
-
-// ============================================================================
-// (C) Descriptive change in metabolic-disease prevalence by quartile (figure)
-//     Companion to the baseline-income nutrition coefplots: did the quartiles
-//     with the biggest nutrition gains (Q1-Q3) also see metabolic disease fall
-//     the most?
-// ============================================================================
-
-cap mkdir "$figs/health"
-preserve
-keep if inlist(year, 2011, 2019) & !missing(any_metabolic_disease) & !missing(inc_q)
-collapse (mean) prev = any_metabolic_disease [aw = projection_factor], by(inc_q year)
-reshape wide prev, i(inc_q) j(year)
-gen dpp = 100 * (prev2019 - prev2011)
-gen dlab = string(dpp, "%9.1f") + " pp"
-list inc_q prev2011 prev2019 dpp
-
-twoway (bar dpp inc_q, barwidth(.62) color("200 50 50%70") lcolor("200 50 50")) ///
-       (scatter dpp inc_q, msymbol(none) mlabel(dlab) mlabposition(6) ///
-            mlabgap(*2) mlabsize(medlarge) mlabcolor(black)), ///
-    yline(0, lcolor(gray)) legend(off) ///
-    xtitle("Baseline income quartile", size(medlarge)) ///
-    ytitle("Change in share with any metabolic disease" "2011-2019 (pp)", size(medlarge)) ///
-    title("Metabolic disease fell most in Q1-Q3", size(large)) ///
-    xlabel(1 `""Q1" "(Lowest)""' 2 "Q2" 3 "Q3" 4 `""Q4" "(Highest)""', labsize(medlarge)) ///
-    ylabel(-5(1)0, labsize(medlarge)) ///
-    graphregion(color(white)) plotregion(margin(medium))
-graph export "$figs/health/metabolic_change_by_income_quartile.png", replace width(1700)
-restore

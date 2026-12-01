@@ -568,8 +568,51 @@ esttab any_metabolic_disease any_diabetes obesity cholesterol  ///
     booktabs ///
     stats(mean_y N, fmt(%9.3fc %9.0fc) labels("Mean outcome" "N")) ///
     nonotes
-	
-	
+
+
+*------------------------------------------------------------
+* Any metabolic disease by quartile of first-year income
+*------------------------------------------------------------
+// the main regression within each quartile (inc_q is defined above):
+// change from t to t+1 in whether any household member has a metabolic disease
+ivreghdfe f_any_metabolic_disease (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1 & inc_q == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+estimates store health_q1
+
+ivreghdfe f_any_metabolic_disease (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1 & inc_q == 2, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+estimates store health_q2
+
+ivreghdfe f_any_metabolic_disease (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1 & inc_q == 3, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+estimates store health_q3
+
+ivreghdfe f_any_metabolic_disease (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1 & inc_q == 4, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+estimates store health_q4
+
+// the same regression on all four quartiles together, for the dashed "Overall" line
+ivreghdfe f_any_metabolic_disease (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+local overall = _b[D.real_income]
+
+coefplot health_q1 health_q2 health_q3 health_q4, keep(D.real_income) ///
+    rename(D.real_income = " ") ///
+    xtitle("Income quartile", size(medlarge)) ytitle("Any metabolic disease (share per $10k)", size(medlarge)) ///
+    title("Effect of Income on Metabolic Disease by Baseline Income") ///
+    vertical yline(0, lcolor(gray) lpattern(solid)) ciopts(recast(rcap) lwidth(medthick)) ///
+    p1(mcolor(navy) ciopts(recast(rcap) lwidth(medthick) lcolor(navy))) ///
+    p2(mcolor(maroon) ciopts(recast(rcap) lwidth(medthick) lcolor(maroon))) ///
+    p3(mcolor("252 141 89") ciopts(recast(rcap) lwidth(medthick) lcolor("252 141 89"))) ///
+    p4(mcolor(gs8) ciopts(recast(rcap) lwidth(medthick) lcolor(gs8))) ///
+    yline(`overall', lcolor(black) lpattern(shortdash) lwidth(medthick)) legend(off) ///
+    text(`=`overall' - .04' .57 "Overall", color(black) size(medlarge)) ///
+    xlabel(.7 "Q1 (Lowest)" .9 "Q2" 1.1 "Q3" 1.3 "Q4 (Highest)", labsize(medlarge)) ///
+    ylabel(, labsize(medlarge))
+
+graph export "$fdir/health/metabolic_change_by_income_quartile.png", replace width(2400)
+
+
 // ============================================================================
 // WHO DO THE SHOCKS HIT: tabs/labor_supply/shock_by_occupation.tex (a slide of the deck)
 // The shock by occupation type, on the main sample (Anya 2026-12-01; the table
