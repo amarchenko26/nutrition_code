@@ -18,6 +18,8 @@
 // FE (level outcome conditional on the lagged state); year/kids/age/
 // composition FE, non-movers, county-clustered SE, projection-weighted.
 //
+// Sample since 2026-12-01 (Anya): heads' average age under 60 at t+1 as well, the main sample.
+//
 // Output: interim/labor_supply/occ_move_coefs.csv
 //         (figures: figure_occ_move_heatmaps.py)
 // ============================================================================
@@ -92,7 +94,7 @@ forvalues d = 1/4 {
 foreach o in 3 2 1 {          // service, blue, white at t-1
 	forvalues d = 1/4 {
 		quietly reghdfe dest_`d' d_iv [pw = projection_factor] ///
-			if clean == 1 & Locc_type == `o' & !missing(occ_type), ///
+			if clean == 1 & avg_age_hh_head + 1 < 60 & Locc_type == `o' & !missing(occ_type), ///
 			absorb(year kids avg_age_hh_head hh_comp) cluster(fips)
 		local beta = _b[d_iv]
 		local se   = _se[d_iv]
@@ -124,7 +126,7 @@ forvalues r = 1/5 {                // r-3 = d_occ of -2..+2
 forvalues r = 1/5 {
 	forvalues c = 1/5 {
 		quietly reghdfe rk_`r'_`c' d_iv [pw = projection_factor] ///
-			if clean == 1 & !missing(d_occ) & !missing(d_inc), ///
+			if clean == 1 & avg_age_hh_head + 1 < 60 & !missing(d_occ) & !missing(d_inc), ///
 			absorb(year kids avg_age_hh_head hh_comp) cluster(fips)
 		local beta = _b[d_iv]
 		local se   = _se[d_iv]
