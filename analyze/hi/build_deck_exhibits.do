@@ -409,7 +409,7 @@ esttab t_spend_month t_produce_month t_trips_month t_cals_ae_day t_sugar t_addsu
     keep(D.real_income) varlabels(D.real_income " ") ///
     b(%9.3g) se(%9.3g) ///
     star(* 0.10 ** 0.05 *** 0.01) ///
-	mlabels("Food spending" "Produce spending" "Shopping trips" "Calories (per adult eq. per day)" "Sugar density" "Added sugar (0-10)" "Dairy (0-10)" "Ultra-processed share" "Produce share") ///
+	mlabels("Food spending" "Produce spending" "Shopping trips" "Calories" "Sugar" "Added sugar" "Dairy" "Ultra-processed" "Produce") ///
     mgroups("Shopping behavior (per month)" "Nutrition Components", pattern(1 0 0 1 0 0 0 0 0) ///
         prefix(\multicolumn{@span}{c}{) suffix(}) ///
         span erepeat(\cmidrule(lr){@span})) ///

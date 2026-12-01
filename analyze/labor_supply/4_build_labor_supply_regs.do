@@ -27,6 +27,24 @@ use "$data/final/labor_supply_reg_data.dta", clear
 xtset hhid year
 
 // ============================================================================
+// losing a job 
+// ============================================================================
+
+
+gen lost_job = (emp_cell == 0) if main_sample == 1
+tab lost_job if main_sample == 1
+
+* the labor-supply regression without the households that stop working at t
+ivreghdfe fz_hei_usda (D.real_income=D.iv_income_fips) [pw = projection_factor] ///
+    if main_sample == 1 & emp_cell == 1, ///
+    absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+
+reghdfe lost_job iv_income_fips [pw = projection_factor] ///
+    if main_sample == 1, ///
+    absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+	
+
+// ============================================================================
 // A. Household-level income effect on labor supply (2SLS, moved from the old build_hi.do)
 // ============================================================================
 
