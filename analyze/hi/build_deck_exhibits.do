@@ -648,6 +648,23 @@ esttab matrix(S, fmt(%12.0fc 1 3 3 1)) using "$tdir/labor_supply/shock_by_occupa
 	replace booktabs nomtitles nonotes
 
 
+// ---- the distribution of the shock, main sample: figs/labor_supply/shock_distribution.png (a slide of the deck)
+// share of shocks that are positive, for the sentence under the figure
+quietly count if main_sample == 1 & !missing(d_iv)
+local n_all = r(N)
+quietly count if main_sample == 1 & d_iv > 0 & !missing(d_iv)
+di "share of shocks that are positive, main sample: " %4.1f 100 * r(N) / `n_all' " percent"
+
+// shocks beyond +/- $40,000 are not drawn (they stretch the axis)
+histogram d_iv if main_sample == 1 & inrange(d_iv, -4, 4), ///
+	width(0.1) fraction color(navy%70) ///
+	xline(0, lcolor(maroon) lpattern(dash)) ///
+	xtitle("Shock: change in the income of the household's group (10,000 dollars)", size(medlarge)) ///
+	ytitle("Fraction of household-years", size(medlarge)) ///
+	xlabel(-4(1)4, labsize(medlarge)) ylabel(, labsize(medlarge))
+graph export "$fdir/labor_supply/shock_distribution.png", replace width(2400)
+
+
 // ============================================================================
 // THE INCOME IV ON SHOPPING
 // tabs/what_moves/iv_shopping.tex        share of food spending by store type
