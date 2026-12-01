@@ -387,6 +387,84 @@ esttab any_metabolic_disease any_diabetes obesity cholesterol  ///
 	
 	
 // ============================================================================
+// WHO DO THE SHOCKS HIT: tabs/labor_supply/shock_by_occupation.tex (a slide of the deck)
+// The shock by occupation type, on the main sample (Anya 2026-12-01; the table
+// was on all households, retirees included).
+// Rows: the household's occupation type in year t. Everyone in the main sample
+// was employed at t-1, so "Not employed" is households that stopped working at t.
+// ============================================================================
+
+// the shock: change from t-1 to t in the income of the household's group in other counties ($10,000)
+gen d_iv = D.iv_income_fips / 10
+
+// 100 if the shock is negative
+gen neg_shock = 100 * (d_iv < 0) if !missing(d_iv)
+
+// occupation type at t (occ_src: the male head's occupation, else the female head's)
+gen occ_bin = .
+replace occ_bin = 1 if inrange(occ_src, 1, 4)
+replace occ_bin = 2 if inlist(occ_src, 5, 6, 11)
+replace occ_bin = 3 if inlist(occ_src, 8, 9)
+replace occ_bin = 4 if inlist(occ_src, 10, 12)
+
+// columns: N, share of household-years (%), mean, SD, share with a negative shock (%)
+quietly count if main_sample == 1 & !missing(d_iv)
+local N_all = r(N)
+matrix S = J(5, 5, .)
+
+// white collar
+quietly summarize d_iv if main_sample == 1 & occ_bin == 1
+matrix S[1,1] = r(N)
+matrix S[1,2] = 100 * r(N) / `N_all'
+matrix S[1,3] = r(mean)
+matrix S[1,4] = r(sd)
+quietly summarize neg_shock if main_sample == 1 & occ_bin == 1
+matrix S[1,5] = r(mean)
+
+// blue collar
+quietly summarize d_iv if main_sample == 1 & occ_bin == 2
+matrix S[2,1] = r(N)
+matrix S[2,2] = 100 * r(N) / `N_all'
+matrix S[2,3] = r(mean)
+matrix S[2,4] = r(sd)
+quietly summarize neg_shock if main_sample == 1 & occ_bin == 2
+matrix S[2,5] = r(mean)
+
+// service and other
+quietly summarize d_iv if main_sample == 1 & occ_bin == 3
+matrix S[3,1] = r(N)
+matrix S[3,2] = 100 * r(N) / `N_all'
+matrix S[3,3] = r(mean)
+matrix S[3,4] = r(sd)
+quietly summarize neg_shock if main_sample == 1 & occ_bin == 3
+matrix S[3,5] = r(mean)
+
+// not employed at t
+quietly summarize d_iv if main_sample == 1 & occ_bin == 4
+matrix S[4,1] = r(N)
+matrix S[4,2] = 100 * r(N) / `N_all'
+matrix S[4,3] = r(mean)
+matrix S[4,4] = r(sd)
+quietly summarize neg_shock if main_sample == 1 & occ_bin == 4
+matrix S[4,5] = r(mean)
+
+// total
+quietly summarize d_iv if main_sample == 1 & !missing(d_iv)
+matrix S[5,1] = r(N)
+matrix S[5,2] = 100 * r(N) / `N_all'
+matrix S[5,3] = r(mean)
+matrix S[5,4] = r(sd)
+quietly summarize neg_shock if main_sample == 1 & !missing(d_iv)
+matrix S[5,5] = r(mean)
+
+matrix rownames S = "White collar" "Blue collar" "Service/other" "Not employed" "Total"
+matrix colnames S = "N" "Share" "Mean" "SD" "Share neg."
+
+esttab matrix(S, fmt(%12.0fc 1 3 3 1)) using "$tdir/labor_supply/shock_by_occupation.tex", ///
+	replace booktabs nomtitles nonotes
+
+
+// ============================================================================
 // THE INCOME IV ON SHOPPING
 // tabs/what_moves/iv_shopping.tex        spending, trips and store types
 // tabs/what_moves/iv_shopping_store.tex  the main store

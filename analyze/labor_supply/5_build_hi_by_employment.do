@@ -89,49 +89,6 @@ esttab hi_all hi_emp hi_st hi_usda_all hi_usda_emp hi_usda_st ///
 	stats(fs_F N, fmt(%9.0fc %9.0fc))
 
 // ============================================================================
-// Working-head shock (built in 1_build_labor_supply_data.do): the household
-// receives the own-cell shock of the head who works — his if only he works,
-// hers if only she works, the average if both work, none if neither works.
-// "Stable" columns: the head(s) receiving the shock keep the same occupation
-// code from t-1 to t (which also fixes the working-head configuration), so
-// the shock reflects cell income movement, not anyone switching cells.
-// ============================================================================
-
-gen byte working_occ_stable = working_assign_stable
-replace working_occ_stable = 0 if working_occ_stable < . & male_works == 1 & male_occ_stable != 1
-replace working_occ_stable = 0 if working_occ_stable < . & female_works == 1 & female_occ_stable != 1
-
-eststo clear
-foreach v of local outcomes {
-	eststo w_`v': ivreghdfe fz_`v' (D.real_income = D.iv_income_working_fips) ///
-		[pw = projection_factor], ///
-		absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
-	estadd scalar fs_F = e(widstat)
-
-	eststo ws_`v': ivreghdfe fz_`v' (D.real_income = D.iv_income_working_fips) ///
-		[pw = projection_factor] if working_occ_stable == 1, ///
-		absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
-	estadd scalar fs_F = e(widstat)
-}
-
-esttab w_hi ws_hi w_hi_usda ws_hi_usda w_hei_usda ws_hei_usda ///
-	using "$overleaf/tabs/labor_supply/hi_working_shock.tex", ///
-	replace booktabs ///
-	b(3) se(3) star(* 0.10 ** 0.05 *** 0.01) ///
-	keep(D.real_income) varlabels(D.real_income "$\Delta$ Income (\$10k)") ///
-	mtitles("All" "Stable" "All" "Stable" "All" "Stable") ///
-	mgroups("Simple (Syndigo)" "Simple (USDA)" "Full HEI (USDA)", pattern(1 0 1 0 1 0) ///
-	        prefix(\multicolumn{@span}{c}{) suffix(}) span erepeat(\cmidrule(lr){@span})) ///
-	collabels(none) ///
-	stats(fs_F N, fmt(%9.0fc %9.0fc) labels("First-stage F" "N")) ///
-	nonotes
-
-esttab w_hi ws_hi w_hi_usda ws_hi_usda w_hei_usda ws_hei_usda, ///
-	keep(D.real_income) b(4) se(4) star(* 0.10 ** 0.05 *** 0.01) ///
-	mtitles("Syn" "Syn-st" "USDA" "USDA-st" "HEI" "HEI-st") ///
-	stats(fs_F N, fmt(%9.0fc %9.0fc))
-
-// ============================================================================
 // Retiree shocks:
 //   (a) current instrument, sample = households in the not-employed cell at
 //       both t-1 and t (stayers, so no transition years)
