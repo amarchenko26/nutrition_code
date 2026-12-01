@@ -145,6 +145,18 @@ def main():
     assert all(l.count('&') == ncol - 1 for l in body), 'cell count'
     (tdir / 'what_moves' / 'iv_robustness.tex').write_text('\n'.join(tex) + '\n')
     print('\n'.join(tex))
+    # the deck slide (Anya 2026-12-01): Panel A only, HEI from USDA labels, estimate and placebo; the same cells as above
+    sl = [r'\begin{tabular}{lcc}', r'\toprule', r' & \multicolumn{2}{c}{HEI (SD), USDA labels} \\', r'\cmidrule(lr){2-3}',
+          r'Sample & Estimate & Placebo \\', r'\midrule']
+    for spec, lab in ROWS[0][1]:
+        top, bot = ([lab], ['']) if isinstance(lab, str) else ([lab[0]], [lab[1]])
+        for w in ('main', 'before'):
+            b, s = cell('hei_usda', spec, 3, w)
+            top.append(b)
+            bot.append(s)
+        sl += [' & '.join(top) + r' \\', ' & '.join(bot) + r' \\']
+    sl += [r'\bottomrule', r'\end{tabular}']
+    (tdir / 'what_moves' / 'iv_robustness_panel_a.tex').write_text('\n'.join(sl) + '\n')
     # the placebo cells shown
     shown = [spec for _, rows in ROWS for spec, _ in rows]
     pl = d[(d['window'] == 'before') & (d['f'] >= 1) & d['spec'].isin(shown) & d['outcome'].isin([o for o, w in cols if w == 'before'])].copy()

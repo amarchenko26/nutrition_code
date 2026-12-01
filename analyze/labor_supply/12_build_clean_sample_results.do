@@ -146,7 +146,7 @@ esttab p_hi p_hi_usda p_hei_usda, ///
 	stats(fs_F N, fmt(%9.0fc %9.0fc))
 
 // ============================================================================
-// Table 3: labor supply (hours worked, is working), clean sample
+// Table 3: labor supply (hours worked, is working), main sample (non-movers, employed at t-1, heads under 60)
 // ============================================================================
 
 eststo clear
@@ -156,9 +156,10 @@ forvalues j = 1/3 {
 	local y : word `j' of `lsvars'
 	local lv : word `j' of `lslvls'
 
+	// the main regression since 2026-12-01 (Anya): heads under 60, state-by-year and household size fixed effects
 	eststo ls_`j': ivreghdfe f_`y' (D.real_income = D.iv_income_fips) ///
-		[pw = projection_factor] if clean == 1, ///
-		absorb(year hhid kids avg_age_hh_head hh_comp) cluster(fips)
+		[pw = projection_factor] if clean == 1 & avg_age_hh_head + 1 < 60, ///
+		absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 	estadd scalar fs_F = e(widstat)
 	quietly summarize `lv' [aw = projection_factor] if e(sample)
 	estadd scalar mean_y = r(mean)

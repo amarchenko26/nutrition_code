@@ -4,9 +4,9 @@ set graphics on
 
 use "$gdir/final_reg_data.dta", replace
 
-// share of calories from ultra-processed foods (%), for the mechanisms table
-// (the same variable as in the paper's table of the parts of the diet)
-merge 1:1 hhid year using "$idir/movers/occupation_movers_panel.dta", keepusing(upf_share) keep(master match)
+// shares of calories from ultra-processed foods and from produce (%), for the mechanisms table
+// (the same variables as in the paper's table of the parts of the diet)
+merge 1:1 hhid year using "$idir/movers/occupation_movers_panel.dta", keepusing(upf_share produce_share) keep(master match)
 drop _merge
 
 // shopping outcomes (build/expenditure/build_shopping_panel.py) and time-intensity outcomes
@@ -305,28 +305,38 @@ foreach var in `spend_vars' {
 }
 
 // ---- the mechanisms table of the deck (Anya 2026-12-01)
-// Total food spending in dollars per month and calories per month: households of
-// the same size at t-1, t and t+1. High sugar and sugar density as before. Then
-// the share of calories from ultra-processed foods. Produce share of spending removed.
-// "Mean outcome" is the mean of the outcome itself in the regression sample
-// (until 2026-12-01 it was the mean of the change from t to t+1, which is negative).
+// Shopping behavior: food spending per month and shopping trips per month,
+// households of the same size at t-1, t and t+1.
+// Nutrition components: calories per month (same-size households), sugar
+// density, share of calories from ultra-processed foods, share from produce.
+// "Mean outcome" is the mean of the outcome itself in the regression sample.
 
-// change from t to t+1 in food spending per month (spend_month, dollars, from the shopping panel)
+// changes from t to t+1
 gen f_spend_month = F.spend_month - spend_month
 
-// calories per month, and their change from t to t+1
+gen trips_month = trips_week * 52 / 12
+gen f_trips_month = F.trips_month - trips_month
+
 gen cals_month = total_cals / 12
 gen f_cals_month = F.cals_month - cals_month
 
-// change from t to t+1 in the ultra-processed share of calories
+cap gen f_sugar_per_1000cal = F.sugar_per_1000cal - sugar_per_1000cal
 gen f_upf_share = F.upf_share - upf_share
+gen f_produce_share = F.produce_share - produce_share
 
-// food spending per month, households of the same size
+// food spending per month (dollars), households of the same size
 eststo t_spend_month: ivreghdfe f_spend_month (D.real_income=D.iv_income_fips) ///
 	[pw = projection_factor] if main_sample == 1 & same_size == 1, ///
 	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 quietly summarize spend_month [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean): t_spend_month
+
+// shopping trips per month, households of the same size
+eststo t_trips_month: ivreghdfe f_trips_month (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1 & same_size == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize trips_month [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): t_trips_month
 
 // calories per month, households of the same size
 eststo t_cals_month: ivreghdfe f_cals_month (D.real_income=D.iv_income_fips) ///
@@ -335,25 +345,40 @@ eststo t_cals_month: ivreghdfe f_cals_month (D.real_income=D.iv_income_fips) ///
 quietly summarize cals_month [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean): t_cals_month
 
-// ultra-processed share of calories
+// sugar density (grams of sugar per 1,000 kcal)
+eststo t_sugar: ivreghdfe f_sugar_per_1000cal (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize sugar_per_1000cal [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): t_sugar
+
+// ultra-processed share of calories (%)
 eststo t_upf_share: ivreghdfe f_upf_share (D.real_income=D.iv_income_fips) ///
 	[pw = projection_factor] if main_sample == 1, ///
 	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 quietly summarize upf_share [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean): t_upf_share
 
-esttab t_spend_month f_spend_high_sugar t_cals_month f_sugar_per_1000cal t_upf_share ///
+// produce share of calories (%)
+eststo t_produce_share: ivreghdfe f_produce_share (D.real_income=D.iv_income_fips) ///
+	[pw = projection_factor] if main_sample == 1, ///
+	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
+quietly summarize produce_share [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): t_produce_share
+
+// %9.3g: three significant digits, so calories print as whole numbers
+esttab t_spend_month t_trips_month t_cals_month t_sugar t_upf_share t_produce_share ///
     using "$tdir/expenditure.tex", replace ///
     keep(D.real_income) varlabels(D.real_income " ") ///
-    b(3) se(3) ///
+    b(%9.3g) se(%9.3g) ///
     star(* 0.10 ** 0.05 *** 0.01) ///
-	mlabels("Total (per month)" "High sugar (per year)" "Calories (per month)" "Sugar density" "Ultra-processed share") ///
-    mgroups("Expenditure (dollars)" "Nutrition Components", pattern(1 0 1 0 0) ///
+	mlabels("Food spending (dollars per month)" "Shopping trips (per month)" "Calories (per month)" "Sugar density" "Ultra-processed share" "Produce share") ///
+    mgroups("Shopping behavior" "Nutrition Components", pattern(1 0 1 0 0 0) ///
         prefix(\multicolumn{@span}{c}{) suffix(}) ///
         span erepeat(\cmidrule(lr){@span})) ///
     collabels(none) ///
     booktabs ///
-    stats(mean_y N, fmt(%9.2fc %9.0fc) labels("Mean outcome" "N")) ///
+    stats(mean_y N, fmt(%9.4g %9.0fc) labels("Mean outcome" "N")) ///
     nonotes
 
 	
@@ -466,14 +491,14 @@ esttab matrix(S, fmt(%12.0fc 1 3 3 1)) using "$tdir/labor_supply/shock_by_occupa
 
 // ============================================================================
 // THE INCOME IV ON SHOPPING
-// tabs/what_moves/iv_shopping.tex        spending, trips and store types
+// tabs/what_moves/iv_shopping.tex        share of food spending by store type
 // tabs/what_moves/iv_shopping_store.tex  the main store
+// (food spending and shopping trips are in the mechanisms table, tabs/expenditure.tex)
 // (tables of the paper and slides of the deck; moved here on 2026-12-01 from
 // analyze/what_moves/build_iv_shopping.do)
 //
 // Every regression is the main regression (7) with another outcome: the change
-// in the outcome from t to t+1 on the income change. Spending and trips are
-// household totals, so they are on households of the same size at t-1, t and t+1.
+// in the outcome from t to t+1 on the income change.
 // No placebo regressions (Anya 2026-12-01).
 // ============================================================================
 
@@ -489,33 +514,7 @@ gen far_main = 100 * (F.dist_km > dist_km & F.main_store != main_store) if !miss
 
 eststo clear
 
-// ---------------------------------------------------- A. Spending and trips, households of the same size
-
-// food spending per month
-eststo a1: ivreghdfe FD.spend_month (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1 & same_size == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
-estadd scalar fs_F = e(widstat)
-quietly summarize spend_month [aw = projection_factor] if e(sample)
-estadd scalar mean_y = r(mean)
-
-// shopping trips per week
-eststo a2: ivreghdfe FD.trips_week (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1 & same_size == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
-estadd scalar fs_F = e(widstat)
-quietly summarize trips_week [aw = projection_factor] if e(sample)
-estadd scalar mean_y = r(mean)
-
-esttab a1 a2 using "$tdir/what_moves/iv_shopping.tex", replace fragment booktabs ///
-	keep(D.real_income) varlabels(D.real_income "Estimate") ///
-	b(a2) se(a2) star(* 0.10 ** 0.05 *** 0.01) ///
-	mgroups("Food spending" "Shopping trips", pattern(1 1)) ///
-	mlabels("per month (dollars)" "per week") ///
-	collabels(none) nonumbers ///
-	stats(mean_y fs_F N, fmt(a3 %9.0fc %9.0fc) labels("Mean of the outcome" "First-stage F" "Household-years")) ///
-	prehead("{" "\def\sym#1{\ifmmode^{#1}\else\(^{#1}\)\fi}" "\begin{tabular}{@{}l@{}}" "\textit{A. Spending and trips, households of the same size} \tabularnewline" "\begin{tabular}{l*{2}{c}}" "\toprule") ///
-	posthead("\midrule") prefoot("\midrule") postfoot("\bottomrule" "\end{tabular} \tabularnewline[8pt]")
-
-// ---------------------------------------------------- B. Share of food spending by store type (%)
+// ---------------------------------------------------- Share of food spending by store type (%)
 
 // grocery stores
 eststo b1: ivreghdfe FD.sh_grocery (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
@@ -552,15 +551,15 @@ estadd scalar fs_F = e(widstat)
 quietly summarize sh_conv [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
 
-esttab b1 b2 b3 b4 b5 using "$tdir/what_moves/iv_shopping.tex", append fragment booktabs ///
+esttab b1 b2 b3 b4 b5 using "$tdir/what_moves/iv_shopping.tex", replace fragment booktabs ///
 	keep(D.real_income) varlabels(D.real_income "Estimate") ///
 	b(a2) se(a2) star(* 0.10 ** 0.05 *** 0.01) ///
 	mgroups("Grocery" "Discount and" "Warehouse" "Drug" "Convenience", pattern(1 1 1 1 1)) ///
 	mlabels("stores" "dollar stores" "clubs" "stores" "stores") ///
 	collabels(none) nonumbers ///
 	stats(mean_y fs_F N, fmt(a3 %9.0fc %9.0fc) labels("Mean of the outcome" "First-stage F" "Household-years")) ///
-	prehead("\textit{B. Share of food spending (\%)} \tabularnewline" "\begin{tabular}{l*{5}{c}}" "\toprule") ///
-	posthead("\midrule") prefoot("\midrule") postfoot("\bottomrule" "\end{tabular}" "\end{tabular}" "}")
+	prehead("{" "\def\sym#1{\ifmmode^{#1}\else\(^{#1}\)\fi}" "\begin{tabular}{l*{5}{c}}" "\toprule") ///
+	posthead("\midrule") prefoot("\midrule") postfoot("\bottomrule" "\end{tabular}" "}")
 
 // ---------------------------------------------------- The main store (the store with the most food spending): a table of its own
 
