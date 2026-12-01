@@ -77,7 +77,7 @@ gen dd_p7 = d_p7 * delta_real_income
 reghdfe real_income ///
 	dd_m7 dd_m6 dd_m5 dd_m4 dd_m3 dd_m2 dd_m1 dd_p0 dd_p1 dd_p2 dd_p3 dd_p4 dd_p5 dd_p6 dd_p7 ///
 	d_m7 d_m6 d_m5 d_m4 d_m3 d_m2 d_p0 d_p1 d_p2 d_p3 d_p4 d_p5 d_p6 d_p7 ///
-	[pw = projection_factor] if main_sample == 1 & emp2emp == 1 & single == 1, ///
+	[pw = projection_factor] if single == 1, ///
 	absorb($FE) cluster(hhid)
 
 // average over years 1 to 3 after the move
@@ -108,7 +108,7 @@ coefplot, keep(dd_m7 dd_m6 dd_m5 dd_m4 dd_m3 dd_m2 dd_m1 dd_p0 dd_p1 dd_p2 dd_p3
 reghdfe z_hei_usda ///
 	dd_m7 dd_m6 dd_m5 dd_m4 dd_m3 dd_m2 dd_m1 dd_p0 dd_p1 dd_p2 dd_p3 dd_p4 dd_p5 dd_p6 dd_p7 ///
 	d_m7 d_m6 d_m5 d_m4 d_m3 d_m2 d_p0 d_p1 d_p2 d_p3 d_p4 d_p5 d_p6 d_p7 ///
-	[pw = projection_factor] if main_sample == 1 & emp2emp == 1 & single == 1, ///
+	[pw = projection_factor] if single == 1, ///
 	absorb($FE) cluster(hhid)
 
 // average over years 1 to 3 after the move

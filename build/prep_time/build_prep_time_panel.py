@@ -14,7 +14,7 @@ Output: interim/panel_dataset/panel_prep_time.parquet
   household_code, panel_year, prep_time_raw, prep_time (normalized),
   sh_open, sh_little, sh_cook: % of the household's spending on scored modules that goes to open-and-eat (score 1), little
   preparation (2-3) and cooking (4-9) modules, the denominator of prep_time_raw (added 2026-11-15 for the income IV on time
-  intensity, analyze/what_moves/build_iv_time.do)
+  intensity, analyze/hi/build_deck_exhibits.do)
   sh_rte: % of that spending on ready-to-eat meals (entrees, dinners, pizza, sandwiches, frozen breakfasts, soup, chili, stews,
   canned pasta meals, prepared meals and salads; RTE_RULE below); sh_open_rte: open-and-eat or ready-to-eat; sh_scratch: % on
   scratch ingredients (raw unbreaded meat, poultry and seafood, eggs, fresh vegetables that need cooking, flour and meal, dry beans
