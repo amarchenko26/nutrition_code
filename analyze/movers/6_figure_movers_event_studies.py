@@ -104,6 +104,23 @@ def fig_event_study(coefs, summ):
     save(fig, 'event_study_hei.png')
 
 
+def fig_event_study_single(coefs, summ):
+    """The panels of the deck (Anya 2026-12-01), one figure each: theta_r for HEI on moves between two employed
+    occupations (event_study_hei_emp.png, the main slide) and on all moves (event_study_hei_all.png, the appendix slide)."""
+    for spec, title, fname in [('main', 'Moves between employed occupations', 'event_study_hei_emp.png'),
+                               ('all', 'All moves (between employed occupations, and into or out of not employed)', 'event_study_hei_all.png')]:
+        d = coefs[(coefs['spec'] == spec) & (coefs['outcome'] == 'hei_usda')]
+        s = summ[(summ['spec'] == spec) & (summ['outcome'] == 'hei_usda')].iloc[0]
+        fig, ax = plt.subplots(figsize=(9, 5.8))
+        es_panel(ax, d)
+        ax.text(-6, 1.03, 'gap entirely due to occupation', va='bottom', fontsize=10, color=GREY)
+        ax.text(-6, 0.03, 'gap entirely due to households', va='bottom', fontsize=10, color=GREY)
+        ax.set_title(f'{title}\n{header(s, lines=True)}', fontsize=11)
+        ax.set_xlabel('Year relative to the move')
+        ax.set_ylabel('$\\theta_r$: share of the origin–destination HEI gap')
+        save(fig, fname)
+
+
 def fig_outcomes(coefs, summ):
     outcomes = [('hei_usda', 'HEI (full index, USDA labels)')]
     samples = [('main', 'All moves between employed occupations'), ('noreversal', 'Not later reversed'),
@@ -374,6 +391,7 @@ def main():
     coefs = pd.read_csv(BASE / 'event_study_coefs.csv')
     summ = pd.read_csv(BASE / 'event_study_summary.csv')
     fig_event_study(coefs, summ)
+    fig_event_study_single(coefs, summ)
     fig_outcomes(coefs, summ)
     fig_samples(coefs, summ)
     isum = None
