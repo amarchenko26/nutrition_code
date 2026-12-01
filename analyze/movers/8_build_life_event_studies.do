@@ -44,10 +44,6 @@ global iv_beta_pts = `iv_sd' * r(mean)  // the same estimate in HEI points, with
 use "$out/occupation_movers_panel.dta", clear
 di "IV coefficient in HEI points per 10k: $iv_beta_pts"
 
-// preparation score and price paid per 1,000 kcal, for the birth event (deck slides on time, Anya 2026-12-01)
-merge 1:1 hhid year using "$gdir/final_reg_data.dta", keepusing(prep_time_raw) keep(master match) nogen
-merge 1:1 hhid year using "$idir/what_moves/price_per_kcal.dta", keepusing(price_1000) keep(master match) nogen
-
 // ------------------------------------ state gaps for births and deaths
 cap program drop state_gap
 program define state_gap, rclass
@@ -174,27 +170,6 @@ end
 
 // ---------------------------------------------- births, deaths, education (household FE)
 sw_run "birth" "r_birth" "analysis == 1 & ((birth_grp == 1 & !missing(r_birth)) | birth_grp == 0)" "hhid year age5 hh_comp" "$gap_birth" 0 "Birth" "hhid"
-
-// births: the same event study for the preparation score and the price paid per 1,000 kcal
-// (the relative-year dummies d_* of the birth run above are still in memory)
-foreach y in prep_time_raw price_1000 {
-	reghdfe `y' d_m5 d_m4 d_m3 d_m2 d_p0 d_p1 d_p2 d_p3 d_p4 d_p5 [pw = projection_factor] ///
-		if analysis == 1 & ((birth_grp == 1 & !missing(r_birth)) | birth_grp == 0), ///
-		absorb(hhid year age5 hh_comp) cluster(hhid)
-	file open fh using "$out/other_switches_coefs.csv", write append
-	file write fh "birth,`y',-1,0,0,`=e(N)',." _n
-	file write fh "birth,`y',-5,`=_b[d_m5]',`=_se[d_m5]',`=e(N)',." _n
-	file write fh "birth,`y',-4,`=_b[d_m4]',`=_se[d_m4]',`=e(N)',." _n
-	file write fh "birth,`y',-3,`=_b[d_m3]',`=_se[d_m3]',`=e(N)',." _n
-	file write fh "birth,`y',-2,`=_b[d_m2]',`=_se[d_m2]',`=e(N)',." _n
-	file write fh "birth,`y',0,`=_b[d_p0]',`=_se[d_p0]',`=e(N)',." _n
-	file write fh "birth,`y',1,`=_b[d_p1]',`=_se[d_p1]',`=e(N)',." _n
-	file write fh "birth,`y',2,`=_b[d_p2]',`=_se[d_p2]',`=e(N)',." _n
-	file write fh "birth,`y',3,`=_b[d_p3]',`=_se[d_p3]',`=e(N)',." _n
-	file write fh "birth,`y',4,`=_b[d_p4]',`=_se[d_p4]',`=e(N)',." _n
-	file write fh "birth,`y',5,`=_b[d_p5]',`=_se[d_p5]',`=e(N)',." _n
-	file close fh
-}
 sw_run "death" "r_death" "analysis == 1 & ((death_grp == 1 & !missing(r_death)) | death_grp == 0)" "hhid year age5 kids"    "$gap_death" 0 "Death of a head" "hhid"
 sw_run "educ"  "r_educ"  "analysis == 1 & ((educ_grp == 1 & !missing(r_educ)) | educ_grp == 0)"    "hhid year age5 kids hh_comp" "delta_educ_hei" 0 "Education increase" "hhid"
 

@@ -109,29 +109,22 @@ def fig_time_money(c, s):
     print(f'saved {FIG / "time_money_events.png"}')
 
 
-# ---- slides of the deck on time (Anya 2026-12-01): one figure per outcome, four events side by side.
-# Retirement, job loss and job gain are the estimates of build_time_events.do (the lines of time_events.png);
-# the birth of a child is the estimate of analyze/movers/8_build_life_event_studies.do.
-SLIDE_EVENTS = [('retirement', 'Retirement'), ('job loss', 'Job loss for a head'), ('re-employment', 'Job gain for a head'), ('birth', 'Birth of a child')]
-SLIDE_OUTCOMES = [('real_income', 'income', 'Income ($10,000)', 'time_slide_income.png', None),
-                  ('hei_usda', 'points', 'HEI (SD)', 'time_slide_hei.png', (-0.1, 0.1)),
-                  ('prep_time_raw', 'prep_time_raw', 'Preparation score (1-9)', 'time_slide_prep.png', None),
-                  ('price_1000', 'price_1000', 'Price paid per 1,000 kcal ($)', 'time_slide_price.png', None)]
+# ---- slides of the deck on time (Anya 2026-12-01): one figure per outcome, three events side by side,
+# the estimates of build_time_events.do (the lines of time_events.png). The birth of a child was a fourth panel
+# for a few hours and was removed the same day at her ask.
+SLIDE_EVENTS = [('retirement', 'Retirement'), ('job loss', 'Job loss for a head'), ('re-employment', 'Job gain for a head')]
+SLIDE_OUTCOMES = [('real_income', 'Income ($10,000)', 'time_slide_income.png', None),
+                  ('hei_usda', 'HEI (SD)', 'time_slide_hei.png', (-0.1, 0.1)),
+                  ('prep_time_raw', 'Preparation score (1-9)', 'time_slide_prep.png', None),
+                  ('price_1000', 'Price paid per 1,000 kcal ($)', 'time_slide_price.png', None)]
 
 
 def fig_slides(c):
-    birth = pd.read_csv(idir / 'movers' / 'other_switches_coefs.csv')
-    birth = birth[birth['design'] == 'birth'].copy()
-    is_hei = birth['spec'] == 'points'
-    birth.loc[is_hei, ['b', 'se']] = birth.loc[is_hei, ['b', 'se']] / hei_sd()     # HEI points to standard deviations
-    for y, birth_spec, ylab, fname, ylim in SLIDE_OUTCOMES:
-        fig, axes = plt.subplots(1, 4, figsize=(30, 8), sharex=True, sharey=True)
+    for y, ylab, fname, ylim in SLIDE_OUTCOMES:
+        fig, axes = plt.subplots(1, 3, figsize=(30, 9), sharex=True, sharey=True)
         fig.subplots_adjust(wspace=0.08)
         for ax, (ev, title) in zip(axes, SLIDE_EVENTS):
-            if ev == 'birth':
-                d = birth[birth['spec'] == birth_spec].sort_values('r')
-            else:
-                d = c[(c['spec'] == 'main') & (c['outcome'] == y) & (c['event'] == ev)].sort_values('r')
+            d = c[(c['spec'] == 'main') & (c['outcome'] == y) & (c['event'] == ev)].sort_values('r')
             ax.plot(d['r'], d['b'], color=BLUE, lw=3.5, marker='o', ms=9)
             ax.fill_between(d['r'], d['b'] - 1.96 * d['se'], d['b'] + 1.96 * d['se'], color=BLUE, alpha=0.15, lw=0)
             ax.axhline(0, color=GREY, lw=1.5, ls='--')
