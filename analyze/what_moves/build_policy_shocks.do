@@ -12,11 +12,9 @@
 // 2008 omitted. Year, age-bin, kids and composition dummies; projection weights;
 // SE clustered on household.
 //
-// COVID, 2020. Who is compared with whom: households whose heads held a job that can
-// be done at home (white-collar occupation bin in 2018-2019) against households in
-// blue-collar and service jobs in those years, and households with school-age children
-// against households without them, in 2020 relative to 2019, with each household's own
-// level removed. Sample: employed occupation cell in 2019.
+// COVID, 2020: the national change from 2019 to 2020, all households, with each household's own
+// level removed (printed). The comparison of white-collar with blue-collar and service households
+// and its figure were deleted on 2026-12-01 (Anya).
 // Outputs (interim/what_moves/): policy_shock_coefs.csv, policy_shock_pretests.csv (joint test of the years before the change)
 // ============================================================================
 clear all
@@ -94,47 +92,7 @@ foreach v in hei_usda produce_share produce_spend_share whole_share sugar_1000 u
 // ---------------------------------------------------------------- COVID
 use `panel', clear
 xtset hhid year
-gen byte white = inrange(occ, 1, 4)
-gen byte blueserv = inlist(occ, 5, 6, 8, 9, 11)
-gen byte emp19 = (white | blueserv) if year == 2019
-bys hhid: egen byte emp_2019 = max(emp19)
-gen byte w19 = white if year == 2019
-bys hhid: egen byte white_2019 = max(w19)
-gen byte hk = (kids != 9) if year == 2019
-bys hhid: egen byte kids_2019 = max(hk)
 keep if inrange(year, 2016, 2020)
-preserve
-keep if emp_2019 == 1
-bys hhid: gen byte _f = _n == 1
-quietly count if _f & white_2019 == 1
-local nt = r(N)
-quietly count if _f & white_2019 == 0
-local nc = r(N)
-di "COVID telework: white-collar `nt', other `nc'"
-forvalues y = 2016/2020 {
-	if `y' == 2019 continue
-	gen byte t_`y' = white_2019 * (year == `y')
-}
-foreach v in hei_usda upf_share cals_ae_day produce_share sugar_1000 sodium_1000 real_income price_1000 price_upf_1000 price_other_1000 {
-	quietly reghdfe `v' t_* [pw = projection_factor], absorb(hhid year age5 kids hh_comp) cluster(hhid)
-	local N = e(N)
-	quietly test t_2016 t_2017 t_2018
-	file open fp using "$idir/what_moves/policy_shock_pretests.csv", write append
-	file write fp "covid_white,`v',`=r(p)'" _n
-	file close fp
-	quietly reghdfe `v' t_* [pw = projection_factor], absorb(hhid year age5 kids hh_comp) cluster(hhid)
-	file open fh using "$idir/what_moves/policy_shock_coefs.csv", write append
-	forvalues y = 2016/2020 {
-		if `y' == 2019 {
-			file write fh "covid_white,`v',2019,0,0,`=e(N)',`nt',`nc'" _n
-			continue
-		}
-		file write fh "covid_white,`v',`y',`=_b[t_`y']',`=_se[t_`y']',`=e(N)',`nt',`nc'" _n
-	}
-	file close fh
-	di "COVID white-collar `v': 2020 vs 2019 = " %8.3f _b[t_2020] " (" %6.3f _se[t_2020] ")"
-}
-restore
 // all households: the national 2019 -> 2020 change, with each household's own level removed
 preserve
 gen byte y2020 = year == 2020

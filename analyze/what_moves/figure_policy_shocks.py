@@ -1,7 +1,7 @@
-"""Exhibits for build_policy_shocks.do: the 2009 WIC food package and COVID (2026-11-05).
+"""Exhibit for build_policy_shocks.do: the 2009 WIC food package (2026-11-05; the COVID white-collar figure was deleted on 2026-12-01).
 
 Reads interim/what_moves/policy_shock_coefs.csv.
-Outputs: figs/what_moves/prices/wic_package.png, figs/what_moves/time/covid_white_collar.png, tabs/what_moves/policy_shocks.tex
+Output: figs/what_moves/prices/wic_package.png
 """
 import sys
 from pathlib import Path
@@ -48,8 +48,6 @@ def main():
     d = to_sd(pd.read_csv(idir / 'what_moves' / 'policy_shock_coefs.csv'))     # HEI in standard deviations, the paper's unit
     grid(d, 'wic', ['hei_usda', 'produce_share', 'produce_spend_share', 'whole_share', 'sugar_1000', 'upf_share'], '2008', 2009.5,
          'Households on WIC before the October 2009 food-package change vs low-income households with young children', fdir / 'what_moves' / 'prices' / 'wic_package.png')
-    grid(d, 'covid_white', ['hei_usda', 'upf_share', 'cals_ae_day', 'produce_share', 'sugar_1000', 'real_income'], '2019', 2019.5,
-         'White-collar households in 2019 vs blue-collar and service households, through COVID', fdir / 'what_moves' / 'time' / 'covid_white_collar.png')
     print(d[d.term.isin(['post', '2020'])].round(3).to_string(index=False))
 
 
