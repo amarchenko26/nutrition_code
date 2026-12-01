@@ -288,7 +288,7 @@ foreach var in `diet_vars' {
 	quietly eststo f_`var': ivreghdfe f_`var' (D.real_income=D.iv_income_fips) ///
         [pw = projection_factor] if main_sample == 1, ///
 		absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
-    quietly summarize f_`var' if e(sample)
+    quietly summarize `var' [aw = projection_factor] if e(sample)     // mean of the outcome itself, not of its change
     local mean_`var' = r(mean)
     estadd scalar mean_y = `mean_`var'': f_`var'
 }
@@ -299,18 +299,24 @@ foreach var in `spend_vars' {
 	quietly eststo f_`var': ivreghdfe f_`var' (D.real_income=D.iv_income_fips) ///
         [pw = projection_factor] if main_sample == 1, ///
 		absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
-    quietly summarize f_`var' if e(sample)
+    quietly summarize `var' [aw = projection_factor] if e(sample)     // mean of the outcome itself, not of its change
     local mean_`var' = r(mean)
     estadd scalar mean_y = `mean_`var'': f_`var'
 }
 
 // ---- the mechanisms table of the deck (Anya 2026-12-01)
-// Total food spending in dollars per month and calories: households of the same
-// size at t-1, t and t+1. High sugar and sugar density as before. Then the share
-// of calories from ultra-processed foods. Produce share of spending removed.
+// Total food spending in dollars per month and calories per month: households of
+// the same size at t-1, t and t+1. High sugar and sugar density as before. Then
+// the share of calories from ultra-processed foods. Produce share of spending removed.
+// "Mean outcome" is the mean of the outcome itself in the regression sample
+// (until 2026-12-01 it was the mean of the change from t to t+1, which is negative).
 
 // change from t to t+1 in food spending per month (spend_month, dollars, from the shopping panel)
 gen f_spend_month = F.spend_month - spend_month
+
+// calories per month, and their change from t to t+1
+gen cals_month = total_cals / 12
+gen f_cals_month = F.cals_month - cals_month
 
 // change from t to t+1 in the ultra-processed share of calories
 gen f_upf_share = F.upf_share - upf_share
@@ -319,29 +325,29 @@ gen f_upf_share = F.upf_share - upf_share
 eststo t_spend_month: ivreghdfe f_spend_month (D.real_income=D.iv_income_fips) ///
 	[pw = projection_factor] if main_sample == 1 & same_size == 1, ///
 	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
-quietly summarize f_spend_month if e(sample)
+quietly summarize spend_month [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean): t_spend_month
 
-// calories, households of the same size
-eststo t_total_cals: ivreghdfe f_total_cals (D.real_income=D.iv_income_fips) ///
+// calories per month, households of the same size
+eststo t_cals_month: ivreghdfe f_cals_month (D.real_income=D.iv_income_fips) ///
 	[pw = projection_factor] if main_sample == 1 & same_size == 1, ///
 	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
-quietly summarize f_total_cals if e(sample)
-estadd scalar mean_y = r(mean): t_total_cals
+quietly summarize cals_month [aw = projection_factor] if e(sample)
+estadd scalar mean_y = r(mean): t_cals_month
 
 // ultra-processed share of calories
 eststo t_upf_share: ivreghdfe f_upf_share (D.real_income=D.iv_income_fips) ///
 	[pw = projection_factor] if main_sample == 1, ///
 	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
-quietly summarize f_upf_share if e(sample)
+quietly summarize upf_share [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean): t_upf_share
 
-esttab t_spend_month f_spend_high_sugar t_total_cals f_sugar_per_1000cal t_upf_share ///
+esttab t_spend_month f_spend_high_sugar t_cals_month f_sugar_per_1000cal t_upf_share ///
     using "$tdir/expenditure.tex", replace ///
     keep(D.real_income) varlabels(D.real_income " ") ///
     b(3) se(3) ///
     star(* 0.10 ** 0.05 *** 0.01) ///
-	mlabels("Total (per month)" "High sugar (per year)" "Calories (per year)" "Sugar density" "Ultra-processed share") ///
+	mlabels("Total (per month)" "High sugar (per year)" "Calories (per month)" "Sugar density" "Ultra-processed share") ///
     mgroups("Expenditure (dollars)" "Nutrition Components", pattern(1 0 1 0 0) ///
         prefix(\multicolumn{@span}{c}{) suffix(}) ///
         span erepeat(\cmidrule(lr){@span})) ///
@@ -353,8 +359,14 @@ esttab t_spend_month f_spend_high_sugar t_total_cals f_sugar_per_1000cal t_upf_s
 	
 ************* Health vars
 local health_vars any_diabetes obesity any_metabolic_disease cholesterol diabetes_type2 heart_disease hypertension
+
+// change from t to t+1 in each health variable
 foreach var in `health_vars' {
-    eststo `var': ivreghdfe F.`var' (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
+    gen f_`var' = F.`var' - `var'
+}
+
+foreach var in `health_vars' {
+    eststo `var': ivreghdfe f_`var' (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
     absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
     quietly summarize `var' if e(sample)
@@ -362,12 +374,12 @@ foreach var in `health_vars' {
     estadd scalar mean_y = `mean_`var'': `var'
 }
 
-esttab any_metabolic_disease hypertension obesity cholesterol  ///
+esttab any_metabolic_disease any_diabetes obesity cholesterol  ///
     using "$tdir/health.tex", replace ///
     keep(D.real_income) varlabels(D.real_income " ") ///
     b(3) se(3) ///
     star(* 0.10 ** 0.05 *** 0.01) ///
-	mlabels("Any Metabolic Disease" "Hypertension" "Obesity" "High Cholesterol") ///
+	mlabels("Any Metabolic Disease" "Any Diabetes" "Obesity" "High Cholesterol") ///
     collabels(none) ///
     booktabs ///
     stats(mean_y N, fmt(%9.3fc %9.0fc) labels("Mean outcome" "N")) ///
@@ -375,85 +387,55 @@ esttab any_metabolic_disease hypertension obesity cholesterol  ///
 	
 	
 // ============================================================================
-// THE INCOME IV ON SHOPPING: tabs/what_moves/iv_shopping.tex
-// (a table of the paper and a slide of the deck; moved here on 2026-12-01 from
+// THE INCOME IV ON SHOPPING
+// tabs/what_moves/iv_shopping.tex        spending, trips and store types
+// tabs/what_moves/iv_shopping_store.tex  the main store
+// (tables of the paper and slides of the deck; moved here on 2026-12-01 from
 // analyze/what_moves/build_iv_shopping.do)
 //
-// Every regression is the main regression (7) with another outcome:
-// "Estimate" = the change in the outcome from t to t+1 on the income change.
-// "Placebo"  = the change in the same outcome from t-3 to t-2, before the income change.
-// Spending and trips are household totals, so they are also shown for
-// households of the same size at t-1, t and t+1.
+// Every regression is the main regression (7) with another outcome: the change
+// in the outcome from t to t+1 on the income change. Spending and trips are
+// household totals, so they are on households of the same size at t-1, t and t+1.
+// No placebo regressions (Anya 2026-12-01).
 // ============================================================================
 
 // distance capped at 100 km; main store in the home ZIP as a percent
 replace dist_km = min(dist_km, 100) if !missing(dist_km)
 gen samezip = 100 * same_zip
 
-// switched main store between t and t+1 (percent); the placebo is between t-3 and t-2
-gen sw_main   = 100 * (F.main_store != main_store) if !missing(F.main_store, main_store)
-gen sw_before = 100 * (L2.main_store != L3.main_store) if !missing(L2.main_store, L3.main_store)
+// switched main store between t and t+1 (percent)
+gen sw_main = 100 * (F.main_store != main_store) if !missing(F.main_store, main_store)
 
 // switched to a main store farther from home (percent)
-gen far_main   = 100 * (F.dist_km > dist_km & F.main_store != main_store) if !missing(F.dist_km, dist_km, F.main_store, main_store)
-gen far_before = 100 * (L2.dist_km > L3.dist_km & L2.main_store != L3.main_store) if !missing(L2.dist_km, L3.dist_km, L2.main_store, L3.main_store)
+gen far_main = 100 * (F.dist_km > dist_km & F.main_store != main_store) if !missing(F.dist_km, dist_km, F.main_store, main_store)
 
 eststo clear
 
-// ---------------------------------------------------- A. Spending and trips
+// ---------------------------------------------------- A. Spending and trips, households of the same size
 
-// food spending per month, households of the same size
+// food spending per month
 eststo a1: ivreghdfe FD.spend_month (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1 & same_size == 1, ///
 	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 estadd scalar fs_F = e(widstat)
 quietly summarize spend_month [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo a1p: ivreghdfe L2D.spend_month (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1 & same_size == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
-// food spending per month, all households
-eststo a2: ivreghdfe FD.spend_month (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
-estadd scalar fs_F = e(widstat)
-quietly summarize spend_month [aw = projection_factor] if e(sample)
-estadd scalar mean_y = r(mean)
-eststo a2p: ivreghdfe L2D.spend_month (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
-
-// shopping trips per week, households of the same size
-eststo a3: ivreghdfe FD.trips_week (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1 & same_size == 1, ///
+// shopping trips per week
+eststo a2: ivreghdfe FD.trips_week (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1 & same_size == 1, ///
 	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 estadd scalar fs_F = e(widstat)
 quietly summarize trips_week [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo a3p: ivreghdfe L2D.trips_week (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1 & same_size == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
-// shopping trips per week, all households
-eststo a4: ivreghdfe FD.trips_week (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
-estadd scalar fs_F = e(widstat)
-quietly summarize trips_week [aw = projection_factor] if e(sample)
-estadd scalar mean_y = r(mean)
-eststo a4p: ivreghdfe L2D.trips_week (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
-
-esttab a1 a2 a3 a4 using "$tdir/what_moves/iv_shopping.tex", replace fragment booktabs ///
+esttab a1 a2 using "$tdir/what_moves/iv_shopping.tex", replace fragment booktabs ///
 	keep(D.real_income) varlabels(D.real_income "Estimate") ///
 	b(a2) se(a2) star(* 0.10 ** 0.05 *** 0.01) ///
-	mgroups("Food spending per month (dollars)" "Shopping trips per week", pattern(1 0 1 0) ///
-		prefix(\multicolumn{@span}{c}{) suffix(}) span erepeat(\cmidrule(lr){@span})) ///
-	mlabels("Same size" "All" "Same size" "All") ///
+	mgroups("Food spending" "Shopping trips", pattern(1 1)) ///
+	mlabels("per month (dollars)" "per week") ///
 	collabels(none) nonumbers ///
 	stats(mean_y fs_F N, fmt(a3 %9.0fc %9.0fc) labels("Mean of the outcome" "First-stage F" "Household-years")) ///
-	prehead("{" "\def\sym#1{\ifmmode^{#1}\else\(^{#1}\)\fi}" "\begin{tabular}{@{}l@{}}" "\textit{A. Spending and trips} \tabularnewline" "\begin{tabular}{l*{4}{c}}" "\toprule") ///
-	posthead("\midrule") prefoot("\midrule") postfoot("%")
-
-esttab a1p a2p a3p a4p using "$tdir/what_moves/iv_shopping.tex", append fragment booktabs ///
-	keep(D.real_income) varlabels(D.real_income "Placebo") ///
-	b(a2) se(a2) star(* 0.10 ** 0.05 *** 0.01) ///
-	nomtitles nonumbers collabels(none) noobs ///
-	postfoot("\bottomrule" "\end{tabular} \tabularnewline[8pt]")
+	prehead("{" "\def\sym#1{\ifmmode^{#1}\else\(^{#1}\)\fi}" "\begin{tabular}{@{}l@{}}" "\textit{A. Spending and trips, households of the same size} \tabularnewline" "\begin{tabular}{l*{2}{c}}" "\toprule") ///
+	posthead("\midrule") prefoot("\midrule") postfoot("\bottomrule" "\end{tabular} \tabularnewline[8pt]")
 
 // ---------------------------------------------------- B. Share of food spending by store type (%)
 
@@ -463,8 +445,6 @@ eststo b1: ivreghdfe FD.sh_grocery (D.real_income=D.iv_income_fips) [pw = projec
 estadd scalar fs_F = e(widstat)
 quietly summarize sh_grocery [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo b1p: ivreghdfe L2D.sh_grocery (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 // discount and dollar stores
 eststo b2: ivreghdfe FD.sh_discount (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
@@ -472,8 +452,6 @@ eststo b2: ivreghdfe FD.sh_discount (D.real_income=D.iv_income_fips) [pw = proje
 estadd scalar fs_F = e(widstat)
 quietly summarize sh_discount [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo b2p: ivreghdfe L2D.sh_discount (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 // warehouse clubs
 eststo b3: ivreghdfe FD.sh_club (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
@@ -481,8 +459,6 @@ eststo b3: ivreghdfe FD.sh_club (D.real_income=D.iv_income_fips) [pw = projectio
 estadd scalar fs_F = e(widstat)
 quietly summarize sh_club [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo b3p: ivreghdfe L2D.sh_club (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 // drug stores
 eststo b4: ivreghdfe FD.sh_drug (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
@@ -490,8 +466,6 @@ eststo b4: ivreghdfe FD.sh_drug (D.real_income=D.iv_income_fips) [pw = projectio
 estadd scalar fs_F = e(widstat)
 quietly summarize sh_drug [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo b4p: ivreghdfe L2D.sh_drug (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 // convenience stores
 eststo b5: ivreghdfe FD.sh_conv (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
@@ -499,8 +473,6 @@ eststo b5: ivreghdfe FD.sh_conv (D.real_income=D.iv_income_fips) [pw = projectio
 estadd scalar fs_F = e(widstat)
 quietly summarize sh_conv [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo b5p: ivreghdfe L2D.sh_conv (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 esttab b1 b2 b3 b4 b5 using "$tdir/what_moves/iv_shopping.tex", append fragment booktabs ///
 	keep(D.real_income) varlabels(D.real_income "Estimate") ///
@@ -510,15 +482,9 @@ esttab b1 b2 b3 b4 b5 using "$tdir/what_moves/iv_shopping.tex", append fragment 
 	collabels(none) nonumbers ///
 	stats(mean_y fs_F N, fmt(a3 %9.0fc %9.0fc) labels("Mean of the outcome" "First-stage F" "Household-years")) ///
 	prehead("\textit{B. Share of food spending (\%)} \tabularnewline" "\begin{tabular}{l*{5}{c}}" "\toprule") ///
-	posthead("\midrule") prefoot("\midrule") postfoot("%")
+	posthead("\midrule") prefoot("\midrule") postfoot("\bottomrule" "\end{tabular}" "\end{tabular}" "}")
 
-esttab b1p b2p b3p b4p b5p using "$tdir/what_moves/iv_shopping.tex", append fragment booktabs ///
-	keep(D.real_income) varlabels(D.real_income "Placebo") ///
-	b(a2) se(a2) star(* 0.10 ** 0.05 *** 0.01) ///
-	nomtitles nonumbers collabels(none) noobs ///
-	postfoot("\bottomrule" "\end{tabular} \tabularnewline[8pt]")
-
-// ---------------------------------------------------- C. Main store (the store with the most food spending)
+// ---------------------------------------------------- The main store (the store with the most food spending): a table of its own
 
 // switched main store
 eststo c1: ivreghdfe sw_main (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
@@ -526,8 +492,6 @@ eststo c1: ivreghdfe sw_main (D.real_income=D.iv_income_fips) [pw = projection_f
 estadd scalar fs_F = e(widstat)
 quietly summarize sw_main [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo c1p: ivreghdfe sw_before (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 // switched to a store farther from home
 eststo c2: ivreghdfe far_main (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
@@ -535,8 +499,6 @@ eststo c2: ivreghdfe far_main (D.real_income=D.iv_income_fips) [pw = projection_
 estadd scalar fs_F = e(widstat)
 quietly summarize far_main [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo c2p: ivreghdfe far_before (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 // main store in the home ZIP
 eststo c3: ivreghdfe FD.samezip (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
@@ -544,8 +506,6 @@ eststo c3: ivreghdfe FD.samezip (D.real_income=D.iv_income_fips) [pw = projectio
 estadd scalar fs_F = e(widstat)
 quietly summarize samezip [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo c3p: ivreghdfe L2D.samezip (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 // distance to the main store
 eststo c4: ivreghdfe FD.dist_km (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
@@ -553,8 +513,6 @@ eststo c4: ivreghdfe FD.dist_km (D.real_income=D.iv_income_fips) [pw = projectio
 estadd scalar fs_F = e(widstat)
 quietly summarize dist_km [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo c4p: ivreghdfe L2D.dist_km (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 // Health Index of the food the main store sells
 eststo c5: ivreghdfe FD.store_hi (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
@@ -562,8 +520,6 @@ eststo c5: ivreghdfe FD.store_hi (D.real_income=D.iv_income_fips) [pw = projecti
 estadd scalar fs_F = e(widstat)
 quietly summarize store_hi [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo c5p: ivreghdfe L2D.store_hi (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
 // median income of the ZIPs of the main store's shoppers
 eststo c6: ivreghdfe FD.store_zipinc (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
@@ -571,24 +527,16 @@ eststo c6: ivreghdfe FD.store_zipinc (D.real_income=D.iv_income_fips) [pw = proj
 estadd scalar fs_F = e(widstat)
 quietly summarize store_zipinc [aw = projection_factor] if e(sample)
 estadd scalar mean_y = r(mean)
-eststo c6p: ivreghdfe L2D.store_zipinc (D.real_income=D.iv_income_fips) [pw = projection_factor] if main_sample == 1, ///
-	absorb(year_state hhid hh_size kids avg_age_hh_head hh_comp) cluster(fips)
 
-esttab c1 c2 c3 c4 c5 c6 using "$tdir/what_moves/iv_shopping.tex", append fragment booktabs ///
+esttab c1 c2 c3 c4 c5 c6 using "$tdir/what_moves/iv_shopping_store.tex", replace fragment booktabs ///
 	keep(D.real_income) varlabels(D.real_income "Estimate") ///
 	b(a2) se(a2) star(* 0.10 ** 0.05 *** 0.01) ///
 	mgroups("Switched" "Switched to a" "Main store in" "Distance to" "Health Index of" "Income of its", pattern(1 1 1 1 1 1)) ///
 	mlabels("main store (\%)" "farther store (\%)" "home ZIP (\%)" "main store (km)" "the food it sells" "shoppers (1,000 dollars)") ///
 	collabels(none) nonumbers ///
 	stats(mean_y fs_F N, fmt(a3 %9.0fc %9.0fc) labels("Mean of the outcome" "First-stage F" "Household-years")) ///
-	prehead("\textit{C. Main store (the store with the most food spending)} \tabularnewline" "\begin{tabular}{l*{6}{c}}" "\toprule") ///
-	posthead("\midrule") prefoot("\midrule") postfoot("%")
-
-esttab c1p c2p c3p c4p c5p c6p using "$tdir/what_moves/iv_shopping.tex", append fragment booktabs ///
-	keep(D.real_income) varlabels(D.real_income "Placebo") ///
-	b(a2) se(a2) star(* 0.10 ** 0.05 *** 0.01) ///
-	nomtitles nonumbers collabels(none) noobs ///
-	postfoot("\bottomrule" "\end{tabular}" "\end{tabular}" "}")
+	prehead("{" "\def\sym#1{\ifmmode^{#1}\else\(^{#1}\)\fi}" "\begin{tabular}{l*{6}{c}}" "\toprule") ///
+	posthead("\midrule") prefoot("\midrule") postfoot("\bottomrule" "\end{tabular}" "}")
 
 
 // ============================================================================
