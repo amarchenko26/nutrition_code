@@ -116,7 +116,8 @@ SLIDE_EVENTS = [('retirement', 'Retirement'), ('job loss', 'Job loss for a head'
 SLIDE_OUTCOMES = [('real_income', 'Income ($10,000)', 'time_slide_income.png', None),
                   ('hei_usda', 'HEI (SD)', 'time_slide_hei.png', (-0.1, 0.1)),
                   ('prep_time_raw', 'Preparation score (1-9)', 'time_slide_prep.png', None),
-                  ('price_1000', 'Price paid per 1,000 kcal ($)', 'time_slide_price.png', None)]
+                  ('price_1000', 'Price paid per 1,000 kcal ($)', 'time_slide_price.png', None),
+                  ('upf_share', 'Ultra-processed share of calories (points)', 'time_slide_upf.png', None)]
 
 
 def fig_slides(c):
