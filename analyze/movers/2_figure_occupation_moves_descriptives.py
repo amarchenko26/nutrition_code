@@ -256,7 +256,7 @@ def gradient_income_vs_occupation(df, nq=20):
         if with_occupations:
             ax.errorbar(occ_x.loc[emp], adj.loc[emp], yerr=1.96 * se.loc[emp], fmt='s', ms=11, color=RED, ecolor=RED,
                         elinewidth=1.5, capsize=4, zorder=5)
-            ax.plot(xo, occ.params[0] + b_occ * xo / 10, color=RED, lw=2.5, ls='--', zorder=3)
+            ax.plot(xo, occ.params[0] + b_occ * xo / 10, color=RED, lw=5, ls='--', zorder=3)
             ax.errorbar([occ_x.loc[12]], [adj.loc[12]], yerr=[1.96 * se.loc[12]], fmt='s', ms=11, mfc='white',
                         color=RED, ecolor=RED, elinewidth=1.5, capsize=4, zorder=5)
             for k in adj.index:
