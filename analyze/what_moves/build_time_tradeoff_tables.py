@@ -3,6 +3,10 @@
 tabs/what_moves/time_by_income.tex
     Households in the bottom and in the top quarter of income, heads under 60: household income, hours worked
     per week by the heads, HEI in SD, minutes of cooking per 1,000 kcal of the groceries bought.
+    One row is typed in from a published table of the American Time Use Survey: hours preparing food per week
+    (7 x minutes per day / 60), persons 15 and older, 2014-16, household income at or below 130% of the
+    poverty line (bottom column) and above 185% (top column). Source: Anekwe and Zeballos (2019),
+    "Food-Related Time Use: Changes and Demographic Differences", USDA ERS EIB-213, Table 10, p. 28.
     Income is reported in brackets, so each quarter is made of whole brackets: the cut is the bracket whose
     cumulative share of households is nearest 25% (75%), within each year, projection-weighted.
 
@@ -66,6 +70,13 @@ for group in ['low', 'high']:
     print(group, means)
 
 lo, hi = rows['low'], rows['high']
+
+# minutes per day preparing food, American Time Use Survey 2014-16 (EIB-213, Table 10), typed in
+ATUS_MIN_DAY_LOW = 34.7     # household income at or below 130% of the poverty line
+ATUS_MIN_DAY_HIGH = 24.3    # household income above 185% of the poverty line
+atus_low = 7 * ATUS_MIN_DAY_LOW / 60
+atus_high = 7 * ATUS_MIN_DAY_HIGH / 60
+
 lines = [
     r'\begin{tabular}{lcc}',
     r'\toprule',
@@ -74,6 +85,7 @@ lines = [
     r'\midrule',
     rf"Household income & \${1000 * round(10 * lo['real_income']):,.0f} & \${1000 * round(10 * hi['real_income']):,.0f} \\",
     rf"Hours worked per week, heads of household & {lo['hh_total_workhours']:.0f} & {hi['hh_total_workhours']:.0f} \\",
+    rf"Hours preparing food per week, time-use survey$^\dagger$ & {atus_low:.1f} & {atus_high:.1f} \\",
     rf"HEI (SD) & {lo['z_hei_usda']:.2f} & {hi['z_hei_usda']:.2f} \\".replace('-', '$-$'),
     rf"Minutes of cooking per 1,000 kcal of groceries & {lo['prep_min_1000kcal']:.1f} & {hi['prep_min_1000kcal']:.1f} \\",
     r'\bottomrule',
