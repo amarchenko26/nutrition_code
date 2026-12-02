@@ -12,11 +12,11 @@
 //
 // Data: interim/movers/movers_events_panel.dta (1_build_occupation_movers_panel.py,
 // built from final/final_reg_data.dta).
-// Sample: main_sample (non-movers, employed at t-1, heads under 60), moves
-// between two employed occupations.
-// (1) and (2): households with exactly one move, so the household fixed effect
-// is the fixed effect of the move. (3) and (4): every move, stacked, with a
-// fixed effect per move.
+// (1) and (2): households with exactly one occupation change (single == 1),
+// every age, moves into and out of not employed included, so the household
+// fixed effect is the fixed effect of the move.
+// (3) and (4): main_sample (non-movers, employed at t-1, heads under 60), every
+// move between two employed occupations, stacked, with a fixed effect per move.
 // Fixed effects: household, state-by-year, household size, children, heads'
 // average age, household composition. Projection weights; clustered on household.
 // ============================================================================
