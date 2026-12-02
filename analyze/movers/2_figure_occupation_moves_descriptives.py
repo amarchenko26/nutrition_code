@@ -11,6 +11,8 @@ Outputs (figs/movers/, tabs/movers/):
   hei_by_occupation.png                  mean HEI by occupation, raw and age/year-adjusted
   hei_gradient_income_vs_occupation.png  HEI net of age, kids and year: income binscatter and the
                                          occupation means on the same income axis, with both slopes
+  hei_gradient_slide_income.png          the same figure for the deck in two steps, no legend, larger text, same axes:
+  hei_gradient_slide_occupation.png      income bins and their line only; then with the occupations and their line
   hei_by_education_and_occupation_income.png  mean HEI by education bin and by occupation: raw,
                                          adjusted for age, kids and year, and additionally for income
                                          (ventile dummies) -- how much of each gradient is income
@@ -25,12 +27,17 @@ import statsmodels.api as sm
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+import sys
 from pathlib import Path
+_r = Path(__file__).resolve().parent
+while not (_r / "paths.py").exists():
+    _r = _r.parent
+sys.path.insert(0, str(_r))
+from paths import *
 
-BASE = Path('/Users/anyamarchenko/CEGA Dropbox/Anya Marchenko/nielsen_data') / 'interim' / 'movers'
-OVERLEAF = Path('/Users/anyamarchenko/Documents/GitHub/nutrition_overleaf')
-FIG = OVERLEAF / 'figs' / 'movers'
-TAB = OVERLEAF / 'tabs' / 'movers'
+BASE = idir / 'movers'
+FIG = fdir / 'movers'
+TAB = tdir / 'movers'
 
 OCC_LABELS = {1: 'Professional', 2: 'Manager/owner', 3: 'Clerical', 4: 'Sales',
               5: 'Craftsman', 6: 'Operative/driver', 7: 'Armed forces',
@@ -234,6 +241,35 @@ def gradient_income_vs_occupation(df, nq=20):
     ax.set_title('HEI by household income and by occupation')
     ax.legend(loc='lower right', frameon=False, fontsize=10.5)
     save(fig, 'hei_gradient_income_vs_occupation.png')
+    xlim, ylim = ax.get_xlim(), ax.get_ylim()
+
+    # the same figure for the deck in two steps (Anya 2026-12-02): income bins only, then with the occupations.
+    # No legend, larger text, the axes of the figure above in both, so the blue points stay in place.
+    # where each occupation label goes: (x, y) of the text in the units of the axes, and its alignment
+    slide_place = {1: (93, 51.37, 'left'), 2: (97, 49.25, 'left'), 3: (38, 49.55, 'right'), 4: (71, 48.05, 'left'),
+                   5: (78, 47.73, 'left'), 6: (71, 46.72, 'left'), 8: (50, 50.25, 'right'), 9: (71, 47.27, 'left'),
+                   11: (58, 46.45, 'right'), 12: (34, 46.0, 'center')}
+    for name, with_occupations in [('hei_gradient_slide_income.png', False), ('hei_gradient_slide_occupation.png', True)]:
+        fig, ax = plt.subplots(figsize=(11, 7))
+        ax.scatter(pts['x'], pts['y'], s=90, color=BLUE, zorder=4)
+        ax.plot(xx, inc.params[0] + b_inc * xx / 10, color=BLUE, lw=2.5, zorder=3)
+        if with_occupations:
+            ax.errorbar(occ_x.loc[emp], adj.loc[emp], yerr=1.96 * se.loc[emp], fmt='s', ms=11, color=RED, ecolor=RED,
+                        elinewidth=1.5, capsize=4, zorder=5)
+            ax.plot(xo, occ.params[0] + b_occ * xo / 10, color=RED, lw=2.5, ls='--', zorder=3)
+            ax.errorbar([occ_x.loc[12]], [adj.loc[12]], yerr=[1.96 * se.loc[12]], fmt='s', ms=11, mfc='white',
+                        color=RED, ecolor=RED, elinewidth=1.5, capsize=4, zorder=5)
+            for k in adj.index:
+                tx, ty, ha = slide_place[k]
+                ax.annotate(OCC_LABELS[k], (occ_x.loc[k], adj.loc[k]), xytext=(tx, ty), textcoords='data',
+                            fontsize=16, color=RED, ha=ha, va='center',
+                            arrowprops={'arrowstyle': '-', 'color': RED, 'lw': 0.8, 'shrinkA': 2, 'shrinkB': 7})
+        ax.set_xlim(xlim); ax.set_ylim(ylim)
+        ax.set_xlabel('Household income (\\$000s, 2013\\$)', fontsize=20)
+        ax.set_ylabel('HEI (0–100),\nnet of age bins, kids and year', fontsize=20)
+        ax.tick_params(labelsize=17)
+        save(fig, name)
+
     rng_inc = pts['y'].iloc[-1] - pts['y'].iloc[0]
     rng_occ = adj.loc[emp].max() - adj.loc[emp].min()
     print(f'income gradient: {b_inc:.3f} (SE {se_inc:.3f}) HEI points per $10k; bottom to top income bin '
