@@ -198,4 +198,67 @@ if "`group'" == "byhead" {
 		}
 	}
 }
+// ------------------------------------------------------------ any metabolic disease (Anya 2026-12-02)
+// `do build_time_events.do metabolic`: the main regression with the outcome "any household member reports a
+// metabolic disease" (high cholesterol, diabetes or prediabetes, heart disease, hypertension, obesity), in
+// percent. The health survey covers 2011-2019, so only those years enter.
+if "`group'" == "metabolic" {
+	merge 1:1 hhid year using "$gdir/final_reg_data.dta", keepusing(any_metabolic_disease) keep(master match) nogenerate
+	gen metab100 = 100 * any_metabolic_disease
+	quietly reghdfe metab100 $dlist [pw = projection_factor], absorb(hhid year age5 kids hh_comp) cluster(hhid)
+	local N = e(N)
+	forvalues e = 1/5 {
+		write_event main metab100 `e' d "!missing(metab100)" `N'
+	}
+}
+
+// ------------------------------------------------------------ by income in the first panel year (Anya 2026-12-02)
+// `do build_time_events.do byincome`: the main regression for HEI and for income, run separately within each
+// third of households by income in their first year in the panel (the deck's baseline income, in three groups).
+// Movers of a group are compared with never-changers of the same group.
+if "`group'" == "byincome" {
+	preserve
+	use hhid year real_income projection_factor using "$gdir/final_reg_data.dta", clear
+	bysort hhid (year): gen baseline_income = real_income[1]
+	xtile inc3 = baseline_income [aw = projection_factor], nquantiles(3)
+	keep hhid year inc3
+	tempfile inc
+	save `inc'
+	restore
+	merge 1:1 hhid year using `inc', keep(master match) nogenerate
+
+	// HEI: low, middle, high first-year income
+	quietly reghdfe hei_usda $dlist [pw = projection_factor] if inc3 == 1, absorb(hhid year age5 kids hh_comp) cluster(hhid)
+	local N = e(N)
+	forvalues e = 1/5 {
+		write_event inc_low hei_usda `e' d "inc3 == 1" `N'
+	}
+	quietly reghdfe hei_usda $dlist [pw = projection_factor] if inc3 == 2, absorb(hhid year age5 kids hh_comp) cluster(hhid)
+	local N = e(N)
+	forvalues e = 1/5 {
+		write_event inc_mid hei_usda `e' d "inc3 == 2" `N'
+	}
+	quietly reghdfe hei_usda $dlist [pw = projection_factor] if inc3 == 3, absorb(hhid year age5 kids hh_comp) cluster(hhid)
+	local N = e(N)
+	forvalues e = 1/5 {
+		write_event inc_high hei_usda `e' d "inc3 == 3" `N'
+	}
+
+	// own income: low, middle, high first-year income
+	quietly reghdfe real_income $dlist [pw = projection_factor] if inc3 == 1, absorb(hhid year age5 kids hh_comp) cluster(hhid)
+	local N = e(N)
+	forvalues e = 1/5 {
+		write_event inc_low real_income `e' d "inc3 == 1" `N'
+	}
+	quietly reghdfe real_income $dlist [pw = projection_factor] if inc3 == 2, absorb(hhid year age5 kids hh_comp) cluster(hhid)
+	local N = e(N)
+	forvalues e = 1/5 {
+		write_event inc_mid real_income `e' d "inc3 == 2" `N'
+	}
+	quietly reghdfe real_income $dlist [pw = projection_factor] if inc3 == 3, absorb(hhid year age5 kids hh_comp) cluster(hhid)
+	local N = e(N)
+	forvalues e = 1/5 {
+		write_event inc_high real_income `e' d "inc3 == 3" `N'
+	}
+}
 di "build_time_events.do `group' complete"

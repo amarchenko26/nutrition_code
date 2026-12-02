@@ -120,7 +120,8 @@ SLIDE_OUTCOMES = [('real_income', 'Income ($10,000)', 'time_slide_income.png', N
                   ('price_1000', 'Price paid per 1,000 kcal ($)', 'time_slide_price.png', None, 3),
                   ('upf_share', 'Ultra-processed share of calories (points)', 'time_slide_upf.png', None, 2),
                   ('n_trips', 'Shopping trips per year', 'time_slide_trips.png', None, 1),
-                  ('produce_share', 'Produce share of calories (points)', 'time_slide_produce.png', None, 2)]
+                  ('produce_share', 'Produce share of calories (points)', 'time_slide_produce.png', None, 2),
+                  ('metab100', 'Any metabolic disease (% of households)', 'time_slide_metabolic.png', None, 2)]
 
 
 def fig_slides(c, s):
@@ -144,6 +145,33 @@ def fig_slides(c, s):
         axes[0].set_ylabel(ylab)
         fig.savefig(FIG / fname, bbox_inches='tight', dpi=110); plt.close(fig)
         print(f'saved {FIG / fname}')
+
+
+# HEI around the three events by income in the household's first panel year (Anya 2026-12-02): one line per third of
+# households, from `do build_time_events.do byincome` (the main regression run within each third)
+INCOME_GROUPS = [('inc_low', 'Low income', RED), ('inc_mid', 'Middle income', ORANGE), ('inc_high', 'High income', BLUE)]
+
+
+def fig_slides_by_income(c, s):
+    fig, axes = plt.subplots(1, 3, figsize=(30, 10.5), sharex=True, sharey=True)
+    fig.subplots_adjust(wspace=0.08)
+    for ax, (ev, title) in zip(axes, SLIDE_EVENTS):
+        for spec, lab, col in INCOME_GROUPS:
+            d = c[(c['spec'] == spec) & (c['outcome'] == 'hei_usda') & (c['event'] == ev)].sort_values('r')
+            j = s[(s['spec'] == spec) & (s['outcome'] == 'hei_usda') & (s['event'] == ev)].iloc[0]
+            label = est(j['jump'], j['jump_se'], 3).replace('$^{', '').replace('}$', '')     # average change over years 1 to 3
+            ax.plot(d['r'], d['b'], color=col, lw=3.5, marker='o', ms=9, label=f'{lab}: {label}')
+            ax.fill_between(d['r'], d['b'] - 1.96 * d['se'], d['b'] + 1.96 * d['se'], color=col, alpha=0.10, lw=0)
+        ax.axhline(0, color=GREY, lw=1.5, ls='--')
+        ax.axvline(-0.5, color=GREY, lw=1.5, ls=':')
+        ax.set_xticks([-4, -2, 0, 2, 4])
+        ax.set_ylim(-0.25, 0.25)
+        ax.legend(loc='lower center', bbox_to_anchor=(0.5, 1.0), frameon=False, fontsize=22, handlelength=1.5)
+        ax.set_title(title, pad=125)
+        ax.set_xlabel('Year relative to the event')
+    axes[0].set_ylabel('HEI (SD)')
+    fig.savefig(FIG / 'time_slide_hei_by_income.png', bbox_inches='tight', dpi=110); plt.close(fig)
+    print(f'saved {FIG / "time_slide_hei_by_income.png"}')
 
 
 def fmt(v, dec):
@@ -213,6 +241,7 @@ def main():
     c, s = to_sd(c), to_sd(s)     # HEI in standard deviations, the paper's unit
     fig_grid(c, s); fig_time_money(c, s); table_checks(s); table_by_head(s)
     fig_slides(c, s)
+    fig_slides_by_income(c, s)
 
 
 if __name__ == '__main__':
