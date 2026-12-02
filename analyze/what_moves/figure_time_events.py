@@ -115,7 +115,7 @@ def fig_time_money(c, s):
 SLIDE_EVENTS = [('retirement', 'Retirement'), ('job loss', 'Job loss for a head'), ('re-employment', 'Job gain for a head')]
 # outcome, axis label, file, y-axis limits, decimals of the estimate printed above each panel
 SLIDE_OUTCOMES = [('real_income', 'Income ($10,000)', 'time_slide_income.png', None, 2),
-                  ('hei_usda', 'HEI (SD)', 'time_slide_hei.png', (-0.1, 0.1), 3),
+                  ('hei_usda', 'HEI (SD)', 'time_slide_hei.png', (-0.2, 0.15), 3),     # wide enough for every 95% band (-0.17 to 0.10)
                   ('prep_time_raw', 'Preparation score (1-9)', 'time_slide_prep.png', None, 3),
                   ('price_1000', 'Price paid per 1,000 kcal ($)', 'time_slide_price.png', None, 3),
                   ('upf_share', 'Ultra-processed share of calories (points)', 'time_slide_upf.png', None, 2),
