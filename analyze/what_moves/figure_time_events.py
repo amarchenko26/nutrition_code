@@ -113,15 +113,18 @@ def fig_time_money(c, s):
 # the estimates of build_time_events.do (the lines of time_events.png). The birth of a child was a fourth panel
 # for a few hours and was removed the same day at her ask.
 SLIDE_EVENTS = [('retirement', 'Retirement'), ('job loss', 'Job loss for a head'), ('re-employment', 'Job gain for a head')]
-SLIDE_OUTCOMES = [('real_income', 'Income ($10,000)', 'time_slide_income.png', None),
-                  ('hei_usda', 'HEI (SD)', 'time_slide_hei.png', (-0.1, 0.1)),
-                  ('prep_time_raw', 'Preparation score (1-9)', 'time_slide_prep.png', None),
-                  ('price_1000', 'Price paid per 1,000 kcal ($)', 'time_slide_price.png', None),
-                  ('upf_share', 'Ultra-processed share of calories (points)', 'time_slide_upf.png', None)]
+# outcome, axis label, file, y-axis limits, decimals of the estimate printed above each panel
+SLIDE_OUTCOMES = [('real_income', 'Income ($10,000)', 'time_slide_income.png', None, 2),
+                  ('hei_usda', 'HEI (SD)', 'time_slide_hei.png', (-0.1, 0.1), 3),
+                  ('prep_time_raw', 'Preparation score (1-9)', 'time_slide_prep.png', None, 3),
+                  ('price_1000', 'Price paid per 1,000 kcal ($)', 'time_slide_price.png', None, 3),
+                  ('upf_share', 'Ultra-processed share of calories (points)', 'time_slide_upf.png', None, 2),
+                  ('n_trips', 'Shopping trips per year', 'time_slide_trips.png', None, 1),
+                  ('produce_share', 'Produce share of calories (points)', 'time_slide_produce.png', None, 2)]
 
 
-def fig_slides(c):
-    for y, ylab, fname, ylim in SLIDE_OUTCOMES:
+def fig_slides(c, s):
+    for y, ylab, fname, ylim, dec in SLIDE_OUTCOMES:
         fig, axes = plt.subplots(1, 3, figsize=(30, 9), sharex=True, sharey=True)
         fig.subplots_adjust(wspace=0.08)
         for ax, (ev, title) in zip(axes, SLIDE_EVENTS):
@@ -131,7 +134,10 @@ def fig_slides(c):
             ax.axhline(0, color=GREY, lw=1.5, ls='--')
             ax.axvline(-0.5, color=GREY, lw=1.5, ls=':')
             ax.set_xticks([-4, -2, 0, 2, 4])
-            ax.set_title(title, pad=14)
+            # above each panel: the average change over years 1 to 3 after the event, with stars and standard error
+            j = s[(s['spec'] == 'main') & (s['outcome'] == y) & (s['event'] == ev)].iloc[0]
+            label = est(j['jump'], j['jump_se'], dec).replace('$^{', '').replace('}$', '')     # stars as plain text, e.g. 0.36** (0.16)
+            ax.set_title(f"{title}\n{label}", pad=14)
             ax.set_xlabel('Year relative to the event')
             if ylim is not None:
                 ax.set_ylim(*ylim)
@@ -206,7 +212,7 @@ def main():
     c = pd.read_csv(BASE / 'time_events_coefs.csv'); s = pd.read_csv(BASE / 'time_events_summary.csv')
     c, s = to_sd(c), to_sd(s)     # HEI in standard deviations, the paper's unit
     fig_grid(c, s); fig_time_money(c, s); table_checks(s); table_by_head(s)
-    fig_slides(c)
+    fig_slides(c, s)
 
 
 if __name__ == '__main__':
