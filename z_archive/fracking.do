@@ -16,15 +16,17 @@
 // Our solution to this problem is to scale production and our outcome variables by one year lagged employment.
 
 
-// Start with my data, save the mean of hi by fips/year
-use "/Users/anyamarchenko/CEGA Dropbox/Anya Marchenko/nielsen_data/interim/panel_dataset/final_reg_data.dta", clear
+do "/Users/anyamarchenko/Documents/GitHub/nutrition_code/paths.do"
+
+// Start with my data, save the mean of HEI (USDA labels, in SD) by fips/year
+use "$gdir/final_reg_data.dta", clear
 
 tempfile hi_means
-collapse (mean) hi [pw = projection_factor], by(fips year)
+collapse (mean) z_hei_usda [pw = projection_factor], by(fips year)
 save `hi_means'
 
-// Load fracking dataset + merge HI
-use "/Users/anyamarchenko/CEGA Dropbox/Anya Marchenko/nielsen_data/raw/fracking/BLS_IRS_fossil_working.dta", clear
+// Load fracking dataset + merge HEI
+use "$rdir/fracking/BLS_IRS_fossil_working.dta", clear
 tostring fips, replace format(%05.0f)
 
 merge m:1 fips year using `hi_means', nogenerate keep(master match)
@@ -34,6 +36,54 @@ global cluster_county "fips year"
 keep if id_industry ==1
 encode fips, gen(fips_code)
 xtset fips_code year 
+
+
+// ============================================================================
+// TABLE FOR THE DECK: tabs/fracking/fracking_hei.tex
+// The regression of their Table 1 (new production per capita this year and last
+// year, county and year fixed effects, clustered on county and year), with the
+// county's mean HEI from Nielsen on the left side.
+// Column 1 is their own wage outcome, columns 2 and 3 are the HEI.
+// Panel A is their OLS, Panel B is their IV.
+// ============================================================================
+
+// their wage outcome in $10,000 (one-year change in wages over last year's employment)
+gen d_wages_10k = d_wages_capita / 10000
+
+// one-year change in the county's mean HEI, the same form as their outcomes
+gen d_hei = D.z_hei_usda
+
+eststo clear
+
+// Panel A: OLS
+eststo ols1: xtivreg2 d_wages_10k L(0/1).newvalue_capita yeardum* if id==1 & sample, cluster($cluster_county) fe partial(yeardum*)
+eststo ols2: xtivreg2 d_hei       L(0/1).newvalue_capita yeardum* if id==1 & sample, cluster($cluster_county) fe partial(yeardum*)
+eststo ols3: xtivreg2 z_hei_usda  L(0/1).newvalue_capita yeardum* if id==1 & sample, cluster($cluster_county) fe partial(yeardum*)
+
+// Panel B: IV, new production instrumented with their instrument
+eststo iv1: xtivreg2 d_wages_10k (L(0/1).newvalue_capita = L(0/1).newvalue_capita_ins) yeardum* if id==1 & sample, cluster($cluster_county) fe partial(yeardum*)
+eststo iv2: xtivreg2 d_hei       (L(0/1).newvalue_capita = L(0/1).newvalue_capita_ins) yeardum* if id==1 & sample, cluster($cluster_county) fe partial(yeardum*)
+eststo iv3: xtivreg2 z_hei_usda  (L(0/1).newvalue_capita = L(0/1).newvalue_capita_ins) yeardum* if id==1 & sample, cluster($cluster_county) fe partial(yeardum*)
+
+cap mkdir "$tdir/fracking"
+
+esttab ols1 ols2 ols3 using "$tdir/fracking/fracking_hei.tex", replace fragment booktabs ///
+	b(3) se(3) star(* 0.10 ** 0.05 *** 0.01) ///
+	keep(newvalue_capita L.newvalue_capita) ///
+	varlabels(newvalue_capita "New production per capita, this year" L.newvalue_capita "New production per capita, last year") ///
+	mtitles("Wages, change" "HEI, change" "HEI, level") collabels(none) nonotes noobs ///
+	prehead("{" "\def\sym#1{\ifmmode^{#1}\else\(^{#1}\)\fi}" "\begin{tabular}{l*{3}{c}}" "\toprule") ///
+	posthead("\midrule" "\textit{A. OLS} \tabularnewline")
+
+esttab iv1 iv2 iv3 using "$tdir/fracking/fracking_hei.tex", append fragment booktabs ///
+	b(3) se(3) star(* 0.10 ** 0.05 *** 0.01) ///
+	keep(newvalue_capita L.newvalue_capita) ///
+	varlabels(newvalue_capita "New production per capita, this year" L.newvalue_capita "New production per capita, last year") ///
+	nomtitles nonumbers collabels(none) nonotes ///
+	stats(N N_g, fmt(%9.0fc %9.0fc) labels("County-years" "Counties")) ///
+	prehead("\midrule") posthead("\textit{B. IV} \tabularnewline") ///
+	prefoot("\midrule") postfoot("\bottomrule" "\end{tabular}" "}")
+
 
 
 
