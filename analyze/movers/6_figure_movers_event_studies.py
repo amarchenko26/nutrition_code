@@ -114,8 +114,8 @@ def fig_event_study_single(coefs, summ):
         fig, ax = plt.subplots(figsize=(9, 5.8))
         es_panel(ax, d)
         ax.text(-6, 1.03, 'gap entirely due to occupation', va='bottom', fontsize=10, color=GREY)
-        ax.text(-6, 0.03, 'gap entirely due to households', va='bottom', fontsize=10, color=GREY)
-        ax.set_title(f'{title}\n{header(s, lines=True)}', fontsize=11)
+        # Anya 2026-12-02: no post-move share or pre-trend in the title, no 'gap entirely due to households' label
+        ax.set_title(f'{title}\n{int(s["n_events"]):,} moves', fontsize=11)
         ax.set_xlabel('Year relative to the move')
         ax.set_ylabel('$\\theta_r$: share of the origin–destination HEI gap')
         save(fig, fname)
