@@ -2,7 +2,7 @@
 
 tabs/what_moves/time_by_income.tex
     Households in the bottom and in the top quarter of income, heads under 60: household income, hours worked
-    per week by the heads, HEI in SD, minutes of cooking per 1,000 kcal of the groceries bought.
+    per week by the heads, minutes of cooking per 1,000 kcal of the groceries bought.
     One row is typed in from a published table of the American Time Use Survey: hours preparing food per week
     (7 x minutes per day / 60), persons 15 and older, 2014-16, household income at or below 130% of the
     poverty line (bottom column) and above 185% (top column). Source: Anekwe and Zeballos (2019),
@@ -37,7 +37,7 @@ OUT = tdir / 'what_moves'
 # ---------------------------------------------------------------------------
 hh = pd.read_stata(gdir / 'final_reg_data.dta', convert_categoricals=False,
                    columns=['hhid', 'year', 'projection_factor', 'real_income', 'hh_total_workhours',
-                            'z_hei_usda', 'avg_age_hh_head'])
+                            'avg_age_hh_head'])
 prep = pd.read_parquet(idir / 'panel_dataset' / 'panel_prep_time.parquet',
                        columns=['household_code', 'panel_year', 'prep_min_1000kcal'])
 prep = prep.rename(columns={'household_code': 'hhid', 'panel_year': 'year'})
@@ -62,7 +62,7 @@ rows = {}
 for group in ['low', 'high']:
     g = hh[hh['group'] == group]
     means = {}
-    for v in ['real_income', 'hh_total_workhours', 'z_hei_usda', 'prep_min_1000kcal']:
+    for v in ['real_income', 'hh_total_workhours', 'prep_min_1000kcal']:
         ok = g[v].notna()
         means[v] = np.average(g.loc[ok, v], weights=g.loc[ok, 'projection_factor'])
     means['n'] = len(g)
@@ -86,7 +86,6 @@ lines = [
     rf"Household income & \${1000 * round(10 * lo['real_income']):,.0f} & \${1000 * round(10 * hi['real_income']):,.0f} \\",
     rf"Hours worked per week, heads of household & {lo['hh_total_workhours']:.0f} & {hi['hh_total_workhours']:.0f} \\",
     rf"Hours preparing food per week, time-use survey$^\dagger$ & {atus_low:.1f} & {atus_high:.1f} \\",
-    rf"HEI (SD) & {lo['z_hei_usda']:.2f} & {hi['z_hei_usda']:.2f} \\".replace('-', '$-$'),
     rf"Minutes of cooking per 1,000 kcal of groceries & {lo['prep_min_1000kcal']:.1f} & {hi['prep_min_1000kcal']:.1f} \\",
     r'\bottomrule',
     r'\end{tabular}',
