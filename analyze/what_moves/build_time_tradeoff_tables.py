@@ -34,6 +34,7 @@ OUT = tdir / 'what_moves'
 
 # ---------------------------------------------------------------------------
 # Table 1: households in the bottom and top quarter of income
+# (the row labels of both tables are Anya's wording, edited in Overleaf 2026-12-02)
 # ---------------------------------------------------------------------------
 hh = pd.read_stata(gdir / 'final_reg_data.dta', convert_categoricals=False,
                    columns=['hhid', 'year', 'projection_factor', 'real_income', 'hh_total_workhours',
@@ -83,10 +84,10 @@ lines = [
     r' & Bottom quarter & Top quarter \\',
     r' & of income & of income \\',
     r'\midrule',
-    rf"Household income & \${1000 * round(10 * lo['real_income']):,.0f} & \${1000 * round(10 * hi['real_income']):,.0f} \\",
-    rf"Hours worked per week, heads of household & {lo['hh_total_workhours']:.0f} & {hi['hh_total_workhours']:.0f} \\",
-    rf"Hours preparing food per week, time-use survey$^\dagger$ & {atus_low:.1f} & {atus_high:.1f} \\",
-    rf"Minutes of cooking per 1,000 kcal of groceries & {lo['prep_min_1000kcal']:.1f} & {hi['prep_min_1000kcal']:.1f} \\",
+    rf"HH income & \${1000 * round(10 * lo['real_income']):,.0f} & \${1000 * round(10 * hi['real_income']):,.0f} \\",
+    rf"Hours worked per week & {lo['hh_total_workhours']:.0f} & {hi['hh_total_workhours']:.0f} \\",
+    rf"Hours preparing food per week$^\dagger$ & {atus_low:.1f} & {atus_high:.1f} \\",
+    rf"Minutes of cooking per 1,000 kcal & {lo['prep_min_1000kcal']:.1f} & {hi['prep_min_1000kcal']:.1f} \\",
     r'\bottomrule',
     r'\end{tabular}',
 ]
@@ -123,7 +124,7 @@ print(pd.DataFrame({'minutes': minutes, 'price': price, 'kcal_share': kcal_share
 lines = [
     r'\begin{tabular}{lcccc}',
     r'\toprule',
-    r'Healthiness score of the product group & 0--2 & 3 & 4--5 & 6--10 \\',
+    r'Healthiness score of grocery & 0--2 & 3 & 4--5 & 6--10 \\',
     r' & (least healthy) & & & (most healthy) \\',
     r'\midrule',
     'Minutes of cooking per 1,000 kcal & ' + ' & '.join(f'{minutes[b]:.1f}' for b in bins) + r' \\',
