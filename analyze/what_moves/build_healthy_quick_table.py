@@ -7,7 +7,6 @@ Every barcode bought is put in one of four groups:
 The table shows, for households in the bottom and in the top quarter of income (heads under 60, the income
 groups of build_time_tradeoff_tables.py), the share of the calories they buy in each group, and for all
 households with heads under 60 the real price paid per 1,000 kcal and the minutes of cooking per 1,000 kcal.
-Each row also names examples: three of the largest product modules of the group by calories.
 
 Reads final/final_reg_data.dta, interim/purchases_food, interim/prep_time/upc_prep_package.parquet,
 interim/what_moves/module_time_price.parquet. Writes tabs/what_moves/healthy_quick_by_income.tex.
@@ -91,27 +90,18 @@ order = ['Healthy, no cooking', 'Healthy, cooking', 'Unhealthy, no cooking', 'Un
 print(pd.DataFrame({'share_low': share_low, 'share_high': share_high, 'difference': difference,
                     'price': price, 'minutes': minutes}).reindex(order).round(2))
 
-# examples (Anya 2026-12-02): typed in from the largest modules of each food group by calories, printed here
-by_module = sums.groupby(['food_group', 'module'])['kcal'].sum()
-for g in order:
-    print(g, (100 * by_module[g] / by_module[g].sum()).sort_values(ascending=False).head(6).round(1).to_dict())
-examples = {'Healthy, no cooking': 'milk, cereal, bread',
-            'Healthy, cooking': 'eggs, rice, fresh meat',
-            'Unhealthy, no cooking': 'soda, cookies, chips',
-            'Unhealthy, cooking': 'frozen pizza, boxed pasta dinners, hot dogs'}
-
 lines = [
-    r'\begin{tabular}{llccccc}',
+    r'\begin{tabular}{lccccc}',
     r'\toprule',
-    r' & & \multicolumn{3}{c}{\% of calories bought} & Price per & Minutes of cooking \\',
-    r'\cmidrule(lr){3-5}',
-    r'Groceries & Examples & Bottom quarter & Top quarter & Top $-$ & 1,000 kcal & per 1,000 kcal \\',
-    r' & & of income & of income & bottom & & \\',
+    r' & \multicolumn{3}{c}{\% of calories bought} & Price per & Minutes of cooking \\',
+    r'\cmidrule(lr){2-4}',
+    r'Groceries & Bottom quarter & Top quarter & Top $-$ & 1,000 kcal & per 1,000 kcal \\',
+    r' & of income & of income & bottom & & \\',
     r'\midrule',
 ]
 for g in order:
     sign = '+' if difference[g] >= 0 else '$-$'
-    lines.append(rf'{g} & {examples[g]} & {share_low[g]:.1f} & {share_high[g]:.1f} & {sign}{abs(difference[g]):.1f} & \${price[g]:.2f} & {minutes[g]:.0f} \\')
+    lines.append(rf'{g} & {share_low[g]:.1f} & {share_high[g]:.1f} & {sign}{abs(difference[g]):.1f} & \${price[g]:.2f} & {minutes[g]:.0f} \\')
 lines += [r'\bottomrule', r'\end{tabular}']
 (tdir / 'what_moves' / 'healthy_quick_by_income.tex').write_text('\n'.join(lines) + '\n')
 print('saved', tdir / 'what_moves' / 'healthy_quick_by_income.tex')
