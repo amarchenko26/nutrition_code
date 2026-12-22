@@ -2,7 +2,7 @@
 
 Replicates the shift-share result of Jaravel (2019, QJE, Table V) on food module × price-decile cells, lets the slope differ
 by module healthiness (claude_hi 0–3 vs 4–10), and adds three descriptive exhibits: spending growth by price decile (E1),
-barcode health by price decile (E2), and spending growth by healthiness tercile (E3). His code is in `jaravel_replication/`.
+barcode health by price decile (E2), and spending growth by healthiness tercile, by cooking time and by both (E3, USDA labels since 2026-12-22). His code is in `jaravel_replication/`.
 
 Data: every intermediate file goes to `interim/variety/jaravel_food/` (`DATA` in `common.py`). Exhibits go to
 `figs|tabs/variety/jaravel_food/` in the Overleaf clone by default (follow the git routine in CLAUDE.md), or to any folder with
@@ -25,10 +25,10 @@ Data: every intermediate file goes to `interim/variety/jaravel_food/` (`DATA` in
 | 9 | `9_make_table5_tables.py [--out DIR] [--extra]` | steps 6–8 | `table5_replication.tex`, `table5_health.tex` (+ `table5_health3.tex`, `decile_inflation_health_<END>.tex` with `--extra`) |
 | 10 | `10_build_organic_flag.py` | `raw/consumer/Consumer_Panel_Data_<y>.tgz` (products_extra, streamed), `raw/products.tsv` | `organic_upc.parquet` |
 | 11 | `11_build_hms_upc_year.py` (about 17 minutes) | Homescan purchases 2004–20, panelists | `hms_upc_year.parquet` |
-| 12 | `12_build_upc_health.py` | Syndigo labels, `raw/products.tsv`, step 10 | `upc_health.parquet` |
-| 13 | `13_build_e123_data.py` | steps 0, 4, 11, 12 | `e123/*.dta`, `e123/e3_joint.parquet`, `e123/e3_coverage.parquet`, `e123/rms_upc_year_deciles.parquet` |
-| 14 | `do 14_analyze_e123.do` | step 13 | `e123/e123_results.dta` |
-| 15 | `15_make_e123_exhibits.py [--out DIR] [--extra]` | steps 13–14 | `e1_growth_by_decile.png/.tex`, `e2_health_by_decile.png/.tex`, `e3_growth_by_health.png/.tex` (+ `e3_joint_hms.tex`, `e3_joint_rms.tex` with `--extra`) |
+| 12 | `12_build_upc_health.py` (Syndigo labels, for E2), then `12_build_upc_health.py usda` (USDA labels, for E3) | Syndigo or USDA labels, `raw/products.tsv`, step 10 | `upc_health.parquet`, `upc_health_usda.parquet` |
+| 13 | `13_build_e123_data.py` | steps 0, 4, 11, 12, `interim/prep_time/upc_prep_minutes.parquet` | `e123/*.dta`, `e123/e3_joint.parquet`, `e123/e3_coverage.parquet`, `e123/rms_upc_year_deciles.parquet` |
+| 14 | `do 14_analyze_e123.do` | step 13 | `e123/e123_results.dta` (E1, E2), `e123/e3_results.csv` (E3) |
+| 15 | `15_make_e123_exhibits.py [--out DIR] [--extra]` | steps 13–14 | `e1_growth_by_decile.png/.tex`, `e2_health_by_decile.png/.tex`, `e3_growth_by_health.png/.tex`, `e3_growth_by_health_cook.png` (+ `e3_joint_hms.tex`, `e3_joint_rms.tex` with `--extra`) |
 | 16 | `16_check_e1_fixed_bands.py` (check, prints) | steps 0, 11 | — |
 | 17 | `do 17_check_e2_module_year.do` (check, prints) | step 13 | — |
 | 18 | `18_check_e3_calorie_density.py` (check, prints) | steps 11–13 | — |

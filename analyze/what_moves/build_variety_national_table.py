@@ -1,9 +1,5 @@
-"""Where the new food products are, and the national module-level Jaravel facts (2026-11-05).
+"""The national module-level Jaravel facts (2026-11-05; the figure where_new_products.png was deleted 2026-12-22, Anya).
 
-Figure figs/what_moves/variety/where_new_products.png, rows = module groupings (healthiness, ultra-processed share,
-preparation time), columns: (1) share of spending on products new to the nation that year, RMS, spending-weighted across
-modules; (2) UPCs sold per module, modules present in every year 2009-2020, 2009 = 100; (3) what the new UPCs of 2008-2020 are
-(build_new_product_types.py): new brand, new variant of an existing brand, new size of an existing product, store brand, re-coded.
 Table tabs/what_moves/variety_national_modules.tex: across modules (WLS on 2009-2011 spending, robust SE), the change from
 2009-2011 to 2018-2020 in spending, in UPCs, in the price of continuing products and in the variety-adjusted price, and the mean
 new-product share, on the module's buyer-income tilt (rich_z, capped at +/-4) and on its group; since 2026-11-15 (Anya) a last
@@ -25,18 +21,8 @@ import numpy as np
 import pandas as pd
 import pyreadstat
 import statsmodels.formula.api as smf
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 
-BLUE, RED, GREY, ORANGE, LGREY = '#2c5f8a', '#a63d40', '#999999', '#fc8d59', '#cccccc'
-plt.rcParams.update({'font.size': 24, 'axes.labelsize': 24, 'axes.titlesize': 25, 'xtick.labelsize': 22, 'ytick.labelsize': 22,
-                     'legend.fontsize': 20, 'axes.spines.top': False, 'axes.spines.right': False})
-GROUPS = {'hi_group': ('Healthiness', {1.0: ('Unhealthy', RED), 2.0: ('Middle', ORANGE), 3.0: ('Healthy', BLUE)}),
-          'upf_group': ('Ultra-processed', {2.0: ('Mostly UPF', RED), 1.0: ('Mostly not', BLUE)}),
-          'prep_group': ('Preparation', {1.0: ('Open and eat', RED), 2.0: ('Little prep', ORANGE), 3.0: ('Cooking', BLUE)})}
-TYPES = [('new variant', 'New variant, same brand', BLUE), ('new size', 'New size, same product', ORANGE), ('new brand', 'New brand', RED),
-         ('store brand', 'Store brand', GREY), ('re-coded', 'Re-coded', LGREY)]
+GROUPS = ['hi_group', 'upf_group', 'prep_group']
 
 
 def load_modules():
@@ -47,57 +33,6 @@ def load_modules():
     g = g.merge(r, on='product_module_code', how='left')
     g['rich_z'] = g['rich_z'].clip(-4, 4)
     return d, g
-
-
-def fig_where(d, g):
-    ty = pd.read_parquet(idir / 'what_moves' / 'new_product_types_by_group.parquet')
-    m = d.merge(g, on='product_module_code')
-    bal = d[d['spending'] > 0].groupby('product_module_code')['year'].nunique()
-    bal = bal[bal == d['year'].nunique()].index
-    fig, axes = plt.subplots(3, 3, figsize=(30, 24), gridspec_kw={'width_ratios': [1, 1, 1.1]})
-    fig.subplots_adjust(wspace=0.34, hspace=0.42)
-    summary = {}
-    for i, (gv, (gname, gl)) in enumerate(GROUPS.items()):
-        ax = axes[i, 0]
-        for k, (lab, col) in gl.items():
-            z = m[m[gv] == k].groupby('year').apply(lambda t: 100 * np.average(t['ssnp'], weights=t['spending']))
-            ax.plot(z.index, z.values, color=col, lw=3, marker='o', ms=5, label=lab)
-            summary[(gname, lab)] = {'ssnp_mean': z.mean(), 'ssnp_2010': z.get(2010), 'ssnp_2019': z.get(2019)}
-        ax.set_ylabel('% of spending'); ax.set_title(f'{gname}: new-product share'); ax.set_ylim(bottom=0); ax.set_xticks([2010, 2013, 2016, 2019])
-        ax = axes[i, 1]
-        for k, (lab, col) in gl.items():
-            t = m[(m[gv] == k) & m['product_module_code'].isin(bal)].groupby('year')['n_upcs'].sum()
-            z = 100 * t / t.loc[t.index.min()]
-            ax.plot(z.index, z.values, color=col, lw=3, marker='o', ms=5, label=lab)
-            n = m[(m[gv] == k) & m['product_module_code'].isin(bal)]['product_module_code'].nunique()
-            summary[(gname, lab)].update({'upcs_per_module_2009': t.loc[t.index.min()] / n, 'upcs_2020_index': z.iloc[-1], 'upcs_2019_index': z.get(2019)})
-        ax.axhline(100, color=GREY, lw=1, ls='--'); ax.set_ylabel('2009 = 100'); ax.set_title(f'{gname}: UPCs sold'); ax.set_xticks([2010, 2013, 2016, 2019]); ax.legend(frameon=False, loc='upper left')
-        ax = axes[i, 2]
-        t = ty[ty['grouping'] == gv].groupby(['group', 'type'])['n'].sum().unstack(fill_value=0)
-        t = t.div(t.sum(axis=1), axis=0) * 100
-        keys = list(gl.keys())
-        ypos = np.arange(len(keys))[::-1]
-        left = np.zeros(len(keys))
-        for tkey, tlab, col in TYPES:
-            vals = np.array([t.loc[k, tkey] for k in keys])
-            ax.barh(ypos, vals, left=left, color=col, label=tlab, height=0.62)
-            for yy, v, l in zip(ypos, vals, left):
-                if v >= 7:
-                    ax.text(l + v / 2, yy, f'{v:.0f}', ha='center', va='center', fontsize=20, color='white' if col in (BLUE, RED, GREY) else 'black')
-            left += vals
-        ax.set_yticks(ypos); ax.set_yticklabels([gl[k][0] for k in keys]); ax.set_xlim(0, 100); ax.set_xlabel('% of new UPCs, 2008-2020'); ax.set_title(f'{gname}: types of new UPCs')
-        if i == 0:
-            fig.legend(*ax.get_legend_handles_labels(), frameon=False, ncol=5, loc='upper center', bbox_to_anchor=(0.5, 0.945), fontsize=22)
-    for ax in axes[:, :2].flat:
-        ax.set_xlabel('Year')
-    out = fdir / 'what_moves' / 'variety' / 'where_new_products.png'
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, bbox_inches='tight', dpi=130)
-    print(f'saved {out}')
-    print(pd.DataFrame(summary).T.round(2).to_string())
-    # new UPCs per year per module by group, and rate relative to the stock
-    tt = ty.groupby(['grouping', 'group'])['n'].sum()
-    print(tt.to_string())
 
 
 def module_long_diff(d, g):
@@ -197,7 +132,6 @@ def print_price_slope(m):
 
 def main():
     d, g = load_modules()
-    fig_where(d, g)
     m = module_long_diff(d, g)
     print(f'{len(m)} modules; spending growth mean {np.average(m.dlog_spend, weights=m.sp0):.3f}, CES {np.average(m.dlog_ces, weights=m.sp0):.3f}, VA {np.average(m.dlog_va, weights=m.sp0):.3f}')
     table_modules(m)

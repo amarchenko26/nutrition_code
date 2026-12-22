@@ -1,9 +1,12 @@
-"""Barcode health measures from each barcode's OWN Syndigo label (no values copied from related barcodes), for E2 and E3.
+"""Barcode health measures from each barcode's OWN label (no values copied from related barcodes), for E2 and E3.
 
-Reads  interim/syndigo_nielsen_merged/syndigo_wide.parquet and syndigo_added_sugar.parquet, raw/products.tsv,
+Usage: python 12_build_upc_health.py            Syndigo labels, for E2
+       python 12_build_upc_health.py usda       USDA labels, for E3 (Anya 2026-12-22)
+Reads  interim/syndigo_nielsen_merged/syndigo_wide.parquet and syndigo_added_sugar.parquet, or
+       interim/usda_nielsen_merged/usda_wide.parquet; raw/products.tsv,
        interim/health/upc_year_spending.parquet (food modules), interim/variety/jaravel_food/organic_upc.parquet.
-Writes interim/variety/jaravel_food/upc_health.parquet (upc, module, group, brand, description, cal_per_100g, addsugar_1000,
-       sugar_1000, hi_1000, produce, organic).
+Writes interim/variety/jaravel_food/upc_health.parquet (Syndigo) or upc_health_usda.parquet (USDA): upc, module, group,
+       brand, description, cal_per_100g, addsugar_1000, sugar_1000, hi_1000, produce, organic.
 Labels are cleaned with the rules of build/health/build_upc_dictionary.py (caps; saturated fat <= total fat; sugar and
 saturated fat within the calories they imply; labels far from their module's density dropped; a missing sugar / saturated
 fat / cholesterol / fiber line set to zero where the module's reporting labels are near zero); its tiers that fill values
@@ -18,6 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import *  # noqa: E402,F401,F403
 from utils.food_measures import package_grams, is_fruit, is_veg, MIN_PACKAGE_KCAL  # noqa: E402
 
+SOURCE = sys.argv[1] if len(sys.argv) > 1 else 'syndigo'
+
 nuts = ['cal', 'sugar', 'satfat', 'chol', 'sodium', 'fiber', 'addsugar', 'totfat']
 CAPS = {'cal': 900, 'sugar': 100, 'addsugar': 100, 'satfat': 100, 'totfat': 100, 'fiber': 100, 'sodium': 40, 'chol': 3}
 cols = [f'{n}_per_100g' for n in nuts]
@@ -30,10 +35,14 @@ prod['upc_13'] = '0' + prod['upc'].str.zfill(12)
 us = pd.read_parquet(idir / 'health' / 'upc_year_spending.parquet', columns=['product_module_code'])
 prod = prod[prod['product_module_code'].isin(set(us['product_module_code'].dropna().astype(int)))].copy()
 
-wide = pd.read_parquet(idir / 'syndigo_nielsen_merged' / 'syndigo_wide.parquet',
-                       columns=['upc'] + [c for c in cols if c != 'addsugar_per_100g']).drop_duplicates('upc')
-wide = wide.merge(pd.read_parquet(idir / 'syndigo_nielsen_merged' / 'syndigo_added_sugar.parquet', columns=['upc', 'addsugar_per_100g']),
-                  on='upc', how='left').rename(columns={'upc': 'upc_13'})[['upc_13'] + cols]
+if SOURCE == 'usda':
+    wide = pd.read_parquet(idir / 'usda_nielsen_merged' / 'usda_wide.parquet', columns=['upc13'] + cols)
+    wide = wide.rename(columns={'upc13': 'upc_13'}).drop_duplicates('upc_13')
+else:
+    wide = pd.read_parquet(idir / 'syndigo_nielsen_merged' / 'syndigo_wide.parquet',
+                           columns=['upc'] + [c for c in cols if c != 'addsugar_per_100g']).drop_duplicates('upc')
+    wide = wide.merge(pd.read_parquet(idir / 'syndigo_nielsen_merged' / 'syndigo_added_sugar.parquet', columns=['upc', 'addsugar_per_100g']),
+                      on='upc', how='left').rename(columns={'upc': 'upc_13'})[['upc_13'] + cols]
 wide.loc[wide['cal_per_100g'] > CAPS['cal'], cols] = np.nan
 for n in nuts:
     c = f'{n}_per_100g'
@@ -76,7 +85,7 @@ d = d.merge(org, on='upc', how='left')
 d['organic'] = np.where(d['coded'] == True, d['organic'], np.nan)  # noqa: E712
 out = d[['upc', 'product_module_code', 'product_group_code', 'brand_descr', 'upc_descr', 'cal_per_100g', 'addsugar_1000',
          'sugar_1000', 'hi_1000', 'produce', 'organic']]
-out.to_parquet(DATA / 'upc_health.parquet', index=False)
+out.to_parquet(DATA / ('upc_health_usda.parquet' if SOURCE == 'usda' else 'upc_health.parquet'), index=False)
 print(f"food UPCs {len(out):,}; own label calories {labelled.sum():,}; added sugar {out.addsugar_1000.notna().sum():,}; "
       f"sugar {out.sugar_1000.notna().sum():,}; HI {out.hi_1000.notna().sum():,}; organic coded {out.organic.notna().sum():,} "
       f"(organic {int(out.organic.sum()):,}); sodium missing among labelled {(labelled & d.sodium_per_100g.isna()).mean() / labelled.mean():.3f}")

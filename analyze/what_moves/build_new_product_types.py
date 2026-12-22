@@ -12,7 +12,7 @@ brand b, against the UPCs of (m, b) first sold before t:
   re-coded      same description words and same size as an earlier UPC of (m, b): a new code for an old product
 Description words: upc_descr split on spaces, with the brand's own abbreviation words kept (they do not change within a
 brand) and size-like tokens dropped. Nielsen's abbreviations are not uniform, so "new variant" includes some coding noise.
-Outputs: interim/what_moves/new_upc_types.parquet (UPC-level), new_product_types_by_group.parquet (group x year x type counts)
+Output: interim/what_moves/new_upc_types.parquet (UPC-level, with the module groups)
 """
 import sys
 from pathlib import Path
@@ -73,15 +73,6 @@ def main():
     print('variant with a new size too:', round(new.loc[new.type == 'new variant', 'size_new'].mean(), 3))
     new = new.merge(groups, on='product_module_code', how='left')
     new[['upc', 'product_module_code', 'first_year_national', 'type', 'size_new', 'hi_group', 'upf_group', 'prep_group']].to_parquet(idir / 'what_moves' / 'new_upc_types.parquet', index=False)
-    rows = []
-    for g in ['hi_group', 'upf_group', 'prep_group']:
-        x = new.dropna(subset=[g]).groupby([g, 'first_year_national', 'type']).size().rename('n').reset_index().rename(columns={g: 'group'})
-        x['grouping'] = g
-        rows.append(x)
-    out = pd.concat(rows, ignore_index=True)
-    out.to_parquet(idir / 'what_moves' / 'new_product_types_by_group.parquet', index=False)
-    print(out.groupby(['grouping', 'group', 'type'])['n'].sum().unstack().pipe(lambda z: z.div(z.sum(axis=1), axis=0)).round(3).to_string())
-    print(out.groupby(['grouping', 'group'])['n'].sum().to_string())
     print('examples of each type (2015):')
     for ty in ['new variant', 'new size', 'new brand', 're-coded']:
         print(ty, new[(new.type == ty) & (new.first_year_national == 2015)]['upc_descr'].head(6).tolist())

@@ -4,7 +4,7 @@ its terciles could sort barcodes by calorie density.  Prints (1) the within-modu
 (non-produce barcodes).  Healthiest (or densest) minus least healthy tercile, within module, weights log mean spending,
 clustered by module.
 
-Reads interim/variety/jaravel_food/upc_health.parquet, hms_upc_year.parquet, e123/rms_upc_year_deciles.parquet.
+Reads interim/variety/jaravel_food/upc_health_usda.parquet (USDA labels, as E3 since 2026-12-22), hms_upc_year.parquet, e123/rms_upc_year_deciles.parquet.
 """
 import sys
 from pathlib import Path
@@ -15,7 +15,7 @@ import statsmodels.api as sm  # noqa: E402
 OUT = DATA / 'e123'
 WIN = {'hms': {'base': [2004, 2005, 2006], 'his': ([2013, 2014, 2015], 9), 'ext': ([2018, 2019, 2020], 14)},
        'rms': {'base': [2006, 2007], 'his': ([2014, 2015], 8), 'ext': ([2019, 2020], 13)}}
-health = pd.read_parquet(DATA / 'upc_health.parquet')
+health = pd.read_parquet(DATA / 'upc_health_usda.parquet')
 health['hi_100g'] = np.where(health['produce'] == 0, health['hi_1000'] * health['cal_per_100g'] / 1000, np.nan)
 health['cal_100g'] = np.where(health['hi_1000'].notna(), health['cal_per_100g'], np.nan)   # same barcodes as the HI terciles
 

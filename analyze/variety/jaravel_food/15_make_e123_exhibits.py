@@ -2,9 +2,10 @@
 text) and table fragments for E1-E3.
 
 Usage: python 15_make_e123_exhibits.py [--out DIR] [--extra]
-Reads  interim/variety/jaravel_food/e123/e123_results.dta (14_), e3_joint.parquet, e3_coverage.parquet (13_).
+Reads  interim/variety/jaravel_food/e123/e123_results.dta and e3_results.csv (14_), e3_joint.parquet, e3_coverage.parquet (13_).
 Writes to figs|tabs/variety/jaravel_food (or --out DIR): e1_growth_by_decile.png/.tex, e2_health_by_decile.png/.tex,
-       e3_growth_by_health.png/.tex; with --extra also e3_joint_hms.tex and e3_joint_rms.tex (not in the paper).
+       e3_growth_by_health.png/.tex (growth by health tercile and by cooking group), e3_growth_by_health_cook.png (by both);
+       with --extra also e3_joint_hms.tex and e3_joint_rms.tex (not in the paper).
 Stars: * 10%, ** 5%, *** 1% (utils/stars.py, normal distribution).
 """
 import sys
@@ -107,26 +108,74 @@ fig.tight_layout()
 fig.savefig(FIG / 'e2_health_by_decile.png', dpi=200)
 plt.close(fig)
 
-# ---------------- Figure E3 ----------------
-fig, axes = plt.subplots(2, 2, figsize=(16, 12), sharex=True)
+# ---------------- Figures E3 ----------------
+# 14_ writes one column of estimates (b) and one of standard errors (se) per regression; the regression's name is in the
+# first line, above its b column.
+e3 = pd.read_csv(D / 'e3_results.csv', header=None)
+e3_names = list(e3.iloc[0].ffill())
+
+
+def e3_coefs(name, groups):
+    """Growth of each group minus growth of group 1 (zero by construction) and its standard error, regression `name`."""
+    col = e3_names.index(name)
+    rows = [(1, 0.0, 0.0)]
+    for k in groups:
+        line = e3[e3[0] == f'{k}.grp'].iloc[0]
+        rows.append((k, float(line[col]), float(line[col + 1])))
+    return pd.DataFrame(rows, columns=['k', 'b', 'se'])
+
+
+def e3_count(name, stat):
+    """Number of cells (stat 'N') or modules (stat 'N_clust') of regression `name`."""
+    return int(float(e3[e3[0] == stat].iloc[0][e3_names.index(name)]))
+
+
+SRC = {'hms': 'Homescan', 'rms': 'RMS'}
+
+# growth by health tercile (left) and by cooking group (right)
+fig, axes = plt.subplots(2, 2, figsize=(16, 12))
 for i, src in enumerate(['hms', 'rms']):
-    for j, (m, lab) in enumerate([('addsugar_1000', 'added sugar'), ('hi_1000', 'Health Index')]):
-        ax = axes[i, j]
-        for w, color, marker, sh in (('his', RED, 'o', -0.08), ('ext', BLUE, 's', 0.08)):
-            c, t = coefs('E3', src, w, m, 'logsp', prefix='t', rng=(2, 3))
-            dots(ax, c, color, marker, WLAB[(src, w)], shift=sh)
-        style(ax)
-        ax.set_title(f"{'Homescan' if src == 'hms' else 'RMS'}, terciles of {lab}")
-        ax.set_xticks([1, 2, 3])
-        ax.set_xticklabels(['Least\nhealthy', 'Middle', 'Healthiest'])
-        ax.set_xlim(0.6, 3.4)
-        lo, hi = ax.get_ylim()
-        ax.set_ylim(lo, hi + 0.35 * (hi - lo))          # room for the legend above the data
-        ax.legend(loc='upper left', frameon=False, handletextpad=0.2, fontsize=17)
-        if j == 0:
-            ax.set_ylabel('Growth minus least healthy\n(pp per year)')
+    ax = axes[i, 0]
+    dots(ax, e3_coefs(f'health_{src}_his', (2, 3)), RED, 'o', WLAB[(src, 'his')], shift=-0.08)
+    dots(ax, e3_coefs(f'health_{src}_ext', (2, 3)), BLUE, 's', WLAB[(src, 'ext')], shift=0.08)
+    ax.set_title(f"{SRC[src]}, terciles of Health Index")
+    ax.set_xticks([1, 2, 3])
+    ax.set_xticklabels(['Least\nhealthy', 'Middle', 'Healthiest'])
+    ax.set_ylabel('Growth minus least healthy\n(pp per year)')
+
+    ax = axes[i, 1]
+    dots(ax, e3_coefs(f'cook_{src}_his', (2, 3)), RED, 'o', WLAB[(src, 'his')], shift=-0.08)
+    dots(ax, e3_coefs(f'cook_{src}_ext', (2, 3)), BLUE, 's', WLAB[(src, 'ext')], shift=0.08)
+    ax.set_title(f"{SRC[src]}, cooking time")
+    ax.set_xticks([1, 2, 3])
+    ax.set_xticklabels(['No cook', 'Little\nprep', 'Cook'])
+    ax.set_ylabel('Growth minus no cook\n(pp per year)')
+for ax in axes.flat:
+    style(ax)
+    ax.set_xlim(0.6, 3.4)
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo, hi + 0.35 * (hi - lo))          # room for the legend above the data
+    ax.legend(loc='upper left', frameon=False, handletextpad=0.2, fontsize=17)
 fig.tight_layout()
 fig.savefig(FIG / 'e3_growth_by_health.png', dpi=200)
+plt.close(fig)
+
+# growth by health and cooking together
+fig, axes = plt.subplots(1, 2, figsize=(16, 7))
+for ax, src in zip(axes, ['hms', 'rms']):
+    dots(ax, e3_coefs(f'both_{src}_his', (2, 3, 4)), RED, 'o', WLAB[(src, 'his')], shift=-0.08)
+    dots(ax, e3_coefs(f'both_{src}_ext', (2, 3, 4)), BLUE, 's', WLAB[(src, 'ext')], shift=0.08)
+    style(ax)
+    ax.set_title(SRC[src])
+    ax.set_xticks([1, 2, 3, 4])
+    ax.set_xticklabels(['Unhealthy,\nno cook', 'Unhealthy,\ncook', 'Healthy,\nno cook', 'Healthy,\ncook'], fontsize=18)
+    ax.set_xlim(0.5, 4.5)
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo, hi + 0.35 * (hi - lo))
+    ax.legend(loc='upper left', frameon=False, handletextpad=0.2, fontsize=17)
+axes[0].set_ylabel('Growth minus unhealthy, no cook\n(pp per year)')
+fig.tight_layout()
+fig.savefig(FIG / 'e3_growth_by_health_cook.png', dpi=200)
 plt.close(fig)
 
 
@@ -180,43 +229,47 @@ for m, lab in [('addsugar_1000_w', 'Added sugar, g per 1,000 kcal'), ('sugar_100
 L += [r'\bottomrule', r'\end{tabular}']
 (TAB / 'e2_health_by_decile.tex').write_text('\n'.join(L) + '\n')
 
-# E3 groups
+# E3: growth by health tercile, by cooking group, and by both
 cov = pd.read_parquet(D / 'e3_coverage.parquet')
-COLS = [(s, m, w) for s in ('hms', 'rms') for m in ('addsugar_1000', 'hi_1000') for w in ('his', 'ext')]
-L = [r'\begin{tabular}{l' + 'c' * 8 + '}', r'\toprule',
-     r' & \multicolumn{4}{c}{Homescan} & \multicolumn{4}{c}{RMS} \\', r'\cmidrule(lr){2-5}\cmidrule(lr){6-9}',
-     r' & \multicolumn{2}{c}{Added sugar} & \multicolumn{2}{c}{Health Index} & \multicolumn{2}{c}{Added sugar} & \multicolumn{2}{c}{Health Index} \\',
-     r'\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}',
-     r' & to 2013--15 & to 2018--20 & to 2013--15 & to 2018--20 & to 2014--15 & to 2019--20 & to 2014--15 & to 2019--20 \\', r'\midrule',
-     r'\multicolumn{9}{l}{\textit{Growth minus growth of the least healthy tercile (pp per year), module fixed effects}} \\']
-for lab, term in (('Middle tercile', 't2'), ('Healthiest tercile', 't3')):
-    vals = [fmt(get('E3', s, w, m, 'logsp', term).b, get('E3', s, w, m, 'logsp', term).se) for s, m, w in COLS]
-    L.append(lab + ' & ' + ' & '.join(v for v, _ in vals) + r' \\')
-    L.append(' & ' + ' & '.join(s_ for _, s_ in vals) + r' \\')
-L.append('Module-terciles (modules) & ' + ' & '.join(f"{int(get('E3', s, w, m, 'logsp', 't2').N):,} ({int(get('E3', s, w, m, 'logsp', 't2').nmod)})" for s, m, w in COLS) + r' \\')
-covrow = []
-for s, m, w in COLS:
-    c = cov[(cov.src == s) & (cov.measure == m)].sort_values('year')
-    covrow.append(f"{100 * c.share.iloc[0]:.0f} / {100 * c.share.iloc[-1]:.0f}")
-L.append(r'Spending with an own value, first / last year (\%) & ' + ' & '.join(covrow) + r' \\')
+COLS = [('hms', 'his'), ('hms', 'ext'), ('rms', 'his'), ('rms', 'ext')]
+PANELS = [('health', 'Terciles of the Health Index, module fixed effects (vs least healthy)', [(2, 'Middle'), (3, 'Healthiest')]),
+          ('cook', 'Cooking time (vs no cook)', [(2, 'Little prep'), (3, 'Cook')]),
+          ('both', 'Health and cooking time (vs unhealthy, no cook)', [(2, 'Unhealthy, cook'), (3, 'Healthy, no cook'), (4, 'Healthy, cook')])]
+L = [r'\begin{tabular}{lcccc}', r'\toprule',
+     r' & \multicolumn{2}{c}{Homescan} & \multicolumn{2}{c}{RMS} \\', r'\cmidrule(lr){2-3}\cmidrule(lr){4-5}',
+     r' & to 2013--15 & to 2018--20 & to 2014--15 & to 2019--20 \\']
+for meas, title, groups in PANELS:
+    L.append(r'\midrule')
+    L.append(r'\multicolumn{5}{l}{\textit{' + title + r'}} \\')
+    for k, lab in groups:
+        vals = []
+        for src, w in COLS:
+            c = e3_coefs(f'{meas}_{src}_{w}', [k]).iloc[1]
+            vals.append(fmt(c.b, c.se))
+        L.append(lab + ' & ' + ' & '.join(v for v, _ in vals) + r' \\')
+        L.append(' & ' + ' & '.join(s_ for _, s_ in vals) + r' \\')
+    L.append('Cells (modules) & ' + ' & '.join(f"{e3_count(f'{meas}_{src}_{w}', 'N'):,} ({e3_count(f'{meas}_{src}_{w}', 'N_clust')})" for src, w in COLS) + r' \\')
+    covrow = []
+    for src, w in COLS:
+        c = cov[(cov.src == src) & (cov.measure == meas)].sort_values('year')
+        covrow.append(f"{100 * c.share.iloc[0]:.0f} / {100 * c.share.iloc[-1]:.0f}")
+    L.append(r'Spending in a group, first / last year (\%) & ' + ' & '.join(covrow) + r' \\')
 L += [r'\bottomrule', r'\end{tabular}']
 (TAB / 'e3_growth_by_health.tex').write_text('\n'.join(L) + '\n')
 
 # E3 joint (pooled over modules), --extra only
 j = pd.read_parquet(D / 'e3_joint.parquet')
 for src in (('hms', 'rms') if EXTRA else ()):
-    L = [r'\begin{tabular}{lcccccccc}', r'\toprule',
-         r' & \multicolumn{4}{c}{Terciles of added sugar} & \multicolumn{4}{c}{Terciles of the Health Index} \\',
-         r'\cmidrule(lr){2-5}\cmidrule(lr){6-9}',
-         r'Price decile & Least healthy & Middle & Healthiest & All & Least healthy & Middle & Healthiest & All \\', r'\midrule']
+    L = [r'\begin{tabular}{lcccc}', r'\toprule',
+         r' & \multicolumn{4}{c}{Terciles of the Health Index} \\', r'\cmidrule(lr){2-5}',
+         r'Price decile & Least healthy & Middle & Healthiest & All \\', r'\midrule']
     for pi, w in enumerate(('his', 'ext')):
-        L.append(r'\multicolumn{9}{l}{\textit{Panel ' + 'AB'[pi] + ': ' + WLAB[(src, w)].replace('–', '--') + r', annualized growth (\%)}} \\')
+        L.append(r'\multicolumn{5}{l}{\textit{Panel ' + 'AB'[pi] + ': ' + WLAB[(src, w)].replace('–', '--') + r', annualized growth (\%)}} \\')
         for q in list(range(1, 11)) + [0]:
             row = ['All' if q == 0 else str(q)]
-            for m in ('addsugar_1000', 'hi_1000'):
-                for t in (1, 2, 3, 0):
-                    x = j[(j.src == src) & (j.measure == m) & (j.quality_rank == q) & (j.tercile == t)]
-                    row.append('' if x.empty or pd.isna(x[f'growth_{w}'].iloc[0]) else f"{x[f'growth_{w}'].iloc[0]:.1f}")
+            for t in (1, 2, 3, 0):
+                x = j[(j.src == src) & (j.quality_rank == q) & (j.tercile == t)]
+                row.append('' if x.empty or pd.isna(x[f'growth_{w}'].iloc[0]) else f"{x[f'growth_{w}'].iloc[0]:.1f}")
             L.append(' & '.join(row) + r' \\')
         L.append(r'\midrule' if pi == 0 else r'\bottomrule')
     L.append(r'\end{tabular}')

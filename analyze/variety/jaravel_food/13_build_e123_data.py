@@ -1,8 +1,9 @@
 """Data for E1-E3 (Anya, 2026-11-15): spending growth by price decile, barcode health by price decile, and spending growth
-by healthiness tercile, within food modules.
+by healthiness tercile, by cooking time and by both (2026-12-22).
 
-Reads  interim/variety/jaravel_food/hms_upc_year.parquet (11_), upc_health.parquet (12_), cells_2006_<END>/analysis_main.parquet
-       (4_), rms_national/rms_upc_national_<y>.parquet; raw/products.tsv.
+Reads  interim/variety/jaravel_food/hms_upc_year.parquet (11_), upc_health.parquet and upc_health_usda.parquet (12_),
+       cells_2006_<END>/analysis_main.parquet (4_), rms_national/rms_upc_national_<y>.parquet; raw/products.tsv;
+       interim/prep_time/upc_prep_minutes.parquet (minutes of cooking per session of each barcode).
 Writes interim/variety/jaravel_food/e123/: e1_hms_cells.dta, e1_rms_cells.dta, e2_upc.dta, e3_groups.dta (read by 14_);
        e3_joint.parquet, e3_coverage.parquet (read by 15_); rms_upc_year_deciles.parquet (read by 18_).
 E1  cell (module x decile) spending, deciles by Jaravel's rule in each year (current prices); annualized log growth x 100.
@@ -11,9 +12,13 @@ E1  cell (module x decile) spending, deciles by Jaravel's rule in each year (cur
       RMS:      2006-07 -> 2014-15 (/8) and -> 2019-20 (/13); the Table 5 analysis cells (nominal and real growth).
 E2  each barcode's Homescan price decile in the last year it is bought (2004-2020) and its own-label measures, the per-1,000
     kcal measures winsorized at the pooled p1/p99.
-E3  barcodes split within module into terciles of a measure (own labels only; modules with 30+ such barcodes; cut points by
-    value, each barcode once; tercile 3 = healthiest); spending growth of each module x tercile, same windows; and growth by
-    price decile x tercile, spending pooled over modules.
+E3  spending growth of module x group cells, same windows, for three groupings of barcodes (Anya 2026-12-22):
+      health  terciles of the Health Index per 1,000 kcal from the barcode's own USDA label, cut within module (modules with
+              30+ such barcodes; cut points by value, each barcode once): 1 least healthy, 2 middle, 3 healthiest
+      cook    minutes of cooking per session: 1 no cook (0 minutes), 2 little prep (under 15), 3 cook (15 or more)
+      both    1 unhealthy no cook, 2 unhealthy cook, 3 healthy no cook, 4 healthy cook, where unhealthy / healthy are the
+              least healthy / healthiest tercile and no cook / cook are groups 1 / 3 of cook
+    A cell needs 10+ barcodes.  Also growth by price decile x health tercile and by group, spending pooled over modules.
 """
 import sys
 from pathlib import Path
@@ -84,17 +89,16 @@ e2[['upc', 'product_module_code', 'year', 'quality_rank', 'spend', 'addsugar_100
     'produce']].to_stata(OUT / 'e2_upc.dta', write_index=False, version=118)
 
 
-# ---------------- E3: health terciles within module ----------------
-def terciles(df, col, healthy_low):
-    """Tercile by value within module among barcodes with an own value; 1 = least healthy, 3 = healthiest."""
+# ---------------- E3: growth by healthiness, by cooking time, and by both ----------------
+def terciles(df, col):
+    """Tercile by value within module among barcodes with an own value; 1 = lowest values, 3 = highest."""
     x = df[['upc', 'product_module_code', col]].dropna()
     n = x.groupby('product_module_code')['upc'].transform('size')
     x = x[n >= 30].copy()
     q1 = x.groupby('product_module_code')[col].transform(lambda s: s.quantile(1 / 3))
     q2 = x.groupby('product_module_code')[col].transform(lambda s: s.quantile(2 / 3))
-    t = np.where(x[col] <= q1, 1, np.where(x[col] <= q2, 2, 3))   # 1 = lowest values
-    x['tercile'] = (4 - t) if healthy_low else t                   # 3 = healthiest
-    return x[['upc', 'tercile']]
+    x['health'] = np.where(x[col] <= q1, 1, np.where(x[col] <= q2, 2, 3))
+    return x[['upc', 'health']]
 
 
 def rms_upc_year():
@@ -115,34 +119,67 @@ def rms_upc_year():
 
 rms = rms_upc_year()
 rms.to_parquet(OUT / 'rms_upc_year_deciles.parquet', index=False)
-grp_rows, joint_rows, cov_rows = [], [], []
+
+# Health Index from the barcode's own USDA label
+health_usda = pd.read_parquet(DATA / 'upc_health_usda.parquet')[['upc', 'hi_1000']]
+
+# cooking group of each barcode
+prep = pd.read_parquet(idir / 'prep_time' / 'upc_prep_minutes.parquet', columns=['upc', 'min_session'])
+prep['upc'] = prep['upc'].astype('int64')
+prep['cook'] = np.where(prep['min_session'] == 0, 1, np.where(prep['min_session'] < 15, 2, 3))
+
+grp_rows, joint_rows, cov_rows, pooled_rows = [], [], [], []
 for src, panel in (('hms', hms), ('rms', rms)):
     sold = panel[['upc', 'product_module_code']].drop_duplicates('upc')
-    h = sold.merge(health.drop(columns=['product_module_code']), on='upc', how='left')
-    for meas, healthy_low in (('addsugar_1000', True), ('hi_1000', False)):
-        t = terciles(h, meas, healthy_low)
-        p = panel.merge(t, on='upc', how='left')
-        # coverage: share of spending on barcodes with a tercile, base and last years
-        w = WIN[src]
-        for yy in (w['base'][0], w['ext'][0][-1]):
-            s = p[p.year == yy]
-            cov_rows.append(dict(src=src, measure=meas, year=yy, share=s.loc[s.tercile.notna(), 'spend'].sum() / s['spend'].sum()))
-        p = p[p['tercile'].notna()]
-        g = growth(p.groupby(['product_module_code', 'tercile', 'year'], as_index=False)['spend'].sum(), src,
-                   ['product_module_code', 'tercile'])
+    t = terciles(sold.merge(health_usda, on='upc', how='left'), 'hi_1000')
+    p = panel.merge(t, on='upc', how='left').merge(prep[['upc', 'cook']], on='upc', how='left')
+    # both: the least healthy and healthiest terciles, no cook and cook
+    p['both'] = np.nan
+    p.loc[(p['health'] == 1) & (p['cook'] == 1), 'both'] = 1
+    p.loc[(p['health'] == 1) & (p['cook'] == 3), 'both'] = 2
+    p.loc[(p['health'] == 3) & (p['cook'] == 1), 'both'] = 3
+    p.loc[(p['health'] == 3) & (p['cook'] == 3), 'both'] = 4
+
+    for meas in ('health', 'cook', 'both'):
+        q = p[p[meas].notna()]
+        # share of spending on barcodes with a group, first and last year
+        for yy in (WIN[src]['base'][0], WIN[src]['ext'][0][-1]):
+            cov_rows.append(dict(src=src, measure=meas, year=yy,
+                                 share=q.loc[q.year == yy, 'spend'].sum() / p.loc[p.year == yy, 'spend'].sum()))
+        # cells with 10+ barcodes
+        n_upc = q.groupby(['product_module_code', meas])['upc'].transform('nunique')
+        q = q[n_upc >= 10]
+        g = growth(q.groupby(['product_module_code', meas, 'year'], as_index=False)['spend'].sum(), src, ['product_module_code', meas])
+        g = g.rename(columns={meas: 'grp'})
         g['src'], g['measure'] = src, meas
         grp_rows.append(g)
-        # joint: price decile x tercile, spending pooled over modules
-        j = growth(p.groupby(['quality_rank', 'tercile', 'year'], as_index=False)['spend'].sum(), src, ['quality_rank', 'tercile'])
-        jt = growth(p.groupby(['tercile', 'year'], as_index=False)['spend'].sum(), src, ['tercile']).assign(quality_rank=0)
-        jd = growth(p.groupby(['quality_rank', 'year'], as_index=False)['spend'].sum(), src, ['quality_rank']).assign(tercile=0)
-        j = pd.concat([j, jt, jd], ignore_index=True)
-        j['src'], j['measure'] = src, meas
-        joint_rows.append(j)
-        print(f"E3 {src} {meas}: modules {t.merge(sold, on='upc').product_module_code.nunique()}, barcodes {len(t):,}", flush=True)
+        # spending pooled over modules
+        pg = growth(q.groupby([meas, 'year'], as_index=False)['spend'].sum(), src, [meas]).rename(columns={meas: 'grp'})
+        pg['src'], pg['measure'] = src, meas
+        pooled_rows.append(pg)
+        print(f"E3 {src} {meas}: modules {g.product_module_code.nunique()}, cells {len(g):,}, barcodes {q.upc.nunique():,}", flush=True)
+
+    # joint: price decile x health tercile, spending pooled over modules
+    q = p[p['health'].notna()].rename(columns={'health': 'tercile'})
+    j = growth(q.groupby(['quality_rank', 'tercile', 'year'], as_index=False)['spend'].sum(), src, ['quality_rank', 'tercile'])
+    jt = growth(q.groupby(['tercile', 'year'], as_index=False)['spend'].sum(), src, ['tercile']).assign(quality_rank=0)
+    jd = growth(q.groupby(['quality_rank', 'year'], as_index=False)['spend'].sum(), src, ['quality_rank']).assign(tercile=0)
+    j = pd.concat([j, jt, jd], ignore_index=True)
+    j['src'] = src
+    joint_rows.append(j)
+    # how the health terciles line up with the price deciles
+    spend = q.groupby(['quality_rank', 'tercile'])['spend'].sum().unstack()
+    one = q.drop_duplicates('upc')
+    print(f"E3 {src}: healthiest tercile's share of spending by price decile "
+          f"{(spend[3] / spend.sum(axis=1)).round(2).to_dict()}; rank correlation of tercile and decile, each barcode once, "
+          f"{one[['tercile', 'quality_rank']].corr(method='spearman').iloc[0, 1]:.3f}")
+
 g = pd.concat(grp_rows, ignore_index=True)
+g['grp'] = g['grp'].astype(int)
 g.to_stata(OUT / 'e3_groups.dta', write_index=False, version=118)
 pd.concat(joint_rows, ignore_index=True).to_parquet(OUT / 'e3_joint.parquet', index=False)
 cov = pd.DataFrame(cov_rows)
 cov.to_parquet(OUT / 'e3_coverage.parquet', index=False)
 print(cov.round(3).to_string(index=False))
+print('growth of spending pooled over modules (% a year)')
+print(pd.concat(pooled_rows)[['src', 'measure', 'grp', 'growth_his', 'growth_ext']].round(2).to_string(index=False))
